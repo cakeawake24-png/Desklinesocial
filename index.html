@@ -1,25 +1,27 @@
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Deskline</title>
-  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-  
-  <!-- 1. Play CDN de Tailwind v4 -->
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- 2. Conecta tus variables CSS actuales a Tailwind -->
+  <!-- 👇 PEGA ESTO AQUÍ (entre el <link> de fonts y tu <style>) 👇 -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <style type="text/tailwindcss">
     @theme {
-      --color-paper: var(--paper);
-      --color-ink: var(--ink);
-      --color-pencil: var(--pencil);
-      --color-card: var(--card);
-      --color-line: var(--line);
+      --color-bg: var(--bg);
+      --color-surface: var(--surface);
+      --color-surface-2: var(--surface-2);
+      --color-border: var(--border);
+      --color-text: var(--text);
+      --color-text-2: var(--text-2);
+      --color-text-3: var(--text-3);
       --color-accent: var(--accent);
-      --font-sans: 'Familjen Grotesk', system-ui, sans-serif;
-      --font-serif: 'Newsreader', Georgia, serif;
+      --font-sans: var(--font-sans);
+      --font-serif: var(--font-serif);
+      --font-mono: var(--font-mono);
     }
   </style>
+  <!-- 👆 HASTA AQUÍ 👆 -->
+
+  <style>
+    :root {
+      
 6   <script>
 7     /* ===== CONFIGURACIÓN =====
 
