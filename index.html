@@ -1,10 +1,25 @@
-<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Deskline</title>
-<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<script>
-/* ===== CONFIGURACIÓN =====
+4   <title>Deskline</title>
+5   <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+    
+    <!-- 👇 PEGA ESTO AQUÍ (entre la línea 5 y la 6) 👇 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+      @theme {
+        --color-paper: var(--paper);
+        --color-card: var(--card);
+        --color-ink: var(--ink);
+        --color-pencil: var(--pencil);
+        --color-line: var(--line);
+        --color-accent: var(--accent);
+        --font-sans: 'Familjen Grotesk', system-ui, sans-serif;
+        --font-serif: 'Newsreader', Georgia, serif;
+      }
+    </style>
+    <!-- 👆 HASTA AQUÍ 👆 -->
+
+6   <script>
+7     /* ===== CONFIGURACIÓN =====
+
    DESKLINE_API: dirección de tu Worker (sin "/" final), p. ej. "https://deskline-api.tuusuario.workers.dev".
    Déjala vacía ("") solo si esta página se sirve desde el mismo dominio que la API. */
 window.DESKLINE_API='https://api.desklinesocial.loan';
