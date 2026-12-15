@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "deskline"
-database_id = "deskline"
+database_id = "d68b92c3-be5d-43d4-963c-9a2aa20b1994"
 
 [[r2_buckets]]
 binding = "MEDIA"
@@ -15,16 +15,15 @@ bucket_name = "deskline-media"
 binding = "AI"      # moderación con IA (Llama Guard). Si no la quieres, borra estas 2 líneas: quedan las reglas
 
 [vars]
-RP_ID = "RP_ID = "desklinesocial.loan"                  # dominio SIN https:// donde está tu página (los passkeys quedan atados a él)
+                                                             # dominio SIN https:// donde está tu página (los passkeys quedan atados a él)
 RP_ID = "desklinesocial.loan"
 RP_ORIGIN = "https://desklinesocial.loan,https://www.desklinesocial.loan"
 MAIL_FROM = "Deskline <no-reply@desklinesocial.loan>"
 ORIGIN = "https://desklinesocial.loan"
-ADMIN_EMAIL = "cakeawke24@gmail.com"
+ADMIN_EMAIL = "cakeawake24@gmail.com"
 PRICE_PLUS = "18"
 PRICE_PRO = "36"
 ITER = "100000"
-aciones PBKDF2 (máximo permitido por Cloudflare)
 
 # Secretos obligatorios (no los escribas aquí):
 #   npx wrangler secret put PEPPER       (texto largo aleatorio)
