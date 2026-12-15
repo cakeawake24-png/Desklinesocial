@@ -1,0 +1,29 @@
+name = "deskline-api"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "deskline"
+database_id = "PEGA_AQUI_EL_ID_DE_TU_D1"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "deskline-media"
+
+[ai]
+binding = "AI"      # moderación con IA (Llama Guard). Si no la quieres, borra estas 2 líneas: quedan las reglas
+
+[vars]
+RP_ID = "midominio.com"                  # dominio SIN https:// donde está tu página (los passkeys quedan atados a él)
+RP_ORIGIN = "https://midominio.com"      # dirección exacta de tu página; varias separadas por coma (ej. con www)
+MAIL_FROM = "Deskline <no-reply@midominio.com>"   # remitente verificado en Resend
+ORIGIN = "*"        # cámbialo por tu dominio, ej. https://midominio.com
+ADMIN_EMAIL = "tu-correo@ejemplo.com"  # cuenta (registrada en la app) que verifica los pagos
+PRICE_PLUS = "18"   # soles por mes
+PRICE_PRO = "36"    # soles por mes
+ITER = "100000"     # iteraciones PBKDF2 (máximo permitido por Cloudflare)
+
+# Secretos obligatorios (no los escribas aquí):
+#   npx wrangler secret put PEPPER       (texto largo aleatorio)
+#   npx wrangler secret put RESEND_KEY   (API key de resend.com para enviar los códigos por correo)
