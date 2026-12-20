@@ -974,7 +974,7 @@ unl(e){const p=e.dataset.p,n=Object.keys(lnMap()).length;if(S.prov&&(S.prov===p|
 /* ===== v5: menú, configuración, actividad, guardados, premium, anuncios y cuentas ===== */
 P.menu='<path d="M4 6h16M4 12h16M4 18h16"/>';
 const bk='<button class="lk" data-a="menu">← Menú</button>',cerrar='<button class="btn" data-a="close" data-d="dx">Cerrar</button>',chp=(a,k,v,l,on,x='')=>`<button class="chip" data-a="${a}" data-k="${k}" data-v="${v}" aria-pressed="${on}" ${x}>${l}</button>`,lab=x=>`<label class="ui" style="display:block;margin-top:10px;font-weight:500">${x}</label>`;
-const MNU=[['cfg','⚙️','Configuración','Tema, idioma, privacidad y avisos'],['actv','🕘','Actividad reciente','Lo último que hiciste'],['savd','🔖','Guardados','Publicaciones y reels que guardaste'],['prem','💎','Contenido Premium','Edición rápida de video, recorte y efectos 3D'],['adsd','📣','Promociona tus anuncios','Llega a más gente con una campaña'],['accs','🔁','Cambiar de cuenta','Alterna entre tus cuentas']];
+const MNU=[['cfg','⚙️','Configuración','Tema, idioma, privacidad y avisos'],['actv','🕘','Actividad reciente','Lo último que hiciste'],['savd','🔖','Guardados','Publicaciones y reels que guardaste'],['prem','💎','Contenido Premium','Edición rápida de video, recorte y efectos 3D'],['adsd','📣','Promociona tus anuncios','Llega a más gente con una campaña']];
 const logA=(e,t)=>{(S.act=S.act||[]).unshift({e,t,ts:Date.now()});S.act.length=Math.min(S.act.length,40)};
 const isSv=k=>(S.saved||[]).some(x=>x.k===k);
 const ALT=()=>{try{return JSON.parse(ls.g('dl_alt')||'[]')}catch(e){return[]}};
@@ -2631,6 +2631,7 @@ window.render=function(){
     if(s==='#rl'&&!box.querySelector('[data-a=mem]')){const l=box.querySelector('[data-a=lang]');if(l)l.insertAdjacentHTML('afterend','<button class="rb" data-a="mem"><span>💲</span><span>Membresía</span></button>')}
     if(s==='#rl'&&!box.querySelector('[data-a=legal]')){const m=box.querySelector('[data-a=mem]');if(m)m.insertAdjacentHTML('afterend','<button class="rb" data-a="legal"><span>📖</span><span>Políticas</span></button>')}
     if(s==='#rl'&&!box.querySelector('[data-a=seg]')){const m=box.querySelector('[data-a=legal]');if(m)m.insertAdjacentHTML('beforebegin','<button class="rb" data-a="seg"><span>🔒</span><span>Seguridad</span></button>')}
+    if(s==='#rl'&&!box.querySelector('[data-a=accs]')){const m=box.querySelector('[data-a=seg]')||box.querySelector('[data-a=legal]');if(m)m.insertAdjacentHTML('beforebegin','<button class="rb" data-a="accs"><span>🔁</span><span>Cambiar de cuenta</span></button>')}
     box.querySelectorAll('[data-a]').forEach(b=>{if(Object.values(act).includes(b.dataset.a))b.removeAttribute('aria-current')});
     if(sec){h.removeAttribute('aria-current');const c=box.querySelector(`[data-a=${act[sec]}]`);if(c)c.setAttribute('aria-current','page')}});
   return r};
@@ -3388,7 +3389,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ptpl]');if
 </style>
 <script id="dl-v14js">
 (()=>{
-const M={home:['🏠','#ff7a45','#ffb020'],exp:['🧭','#0ea5e9','#6366f1'],reel:['🎬','#ef4444','#f97316'],msg:['💬','#3b82f6','#8b5cf6'],bell:['🔔','#f59e0b','#ef4444'],user:['😀','#10b981','#06b6d4'],dlbib:['📚','#a855f7','#ec4899'],search:['🔍','#14b8a6','#3b82f6'],theme:['🌙','#6366f1','#a855f7'],lang:['🌐','#0ea5e9','#10b981'],mem:['💲','#16a34a','#84cc16'],seg:['🔒','#f59e0b','#d97706'],legal:['📖','#ec4899','#f43f5e'],menu:['⚙️','#64748b','#8b5cf6']};
+const M={home:['🏠','#ff7a45','#ffb020'],exp:['🧭','#0ea5e9','#6366f1'],reel:['🎬','#ef4444','#f97316'],msg:['💬','#3b82f6','#8b5cf6'],bell:['🔔','#f59e0b','#ef4444'],user:['😀','#10b981','#06b6d4'],dlbib:['📚','#a855f7','#ec4899'],search:['🔍','#14b8a6','#3b82f6'],theme:['🌙','#6366f1','#a855f7'],lang:['🌐','#0ea5e9','#10b981'],mem:['💲','#16a34a','#84cc16'],seg:['🔒','#f59e0b','#d97706'],legal:['📖','#ec4899','#f43f5e'],menu:['⚙️','#64748b','#8b5cf6'],accs:['🔁','#14b8a6','#0ea5e9']};
 const key=b=>b.dataset.a==='tab'?b.dataset.t:b.dataset.a;
 const run=()=>{
  document.querySelectorAll('#rl .rb').forEach(b=>{const k=key(b),m=M[k];if(!m)return;
@@ -3774,7 +3775,7 @@ try{rail();const rl=document.getElementById('rl');if(rl)new MutationObserver(()=
     { id: 'creator', n: '🎬 Creadores y contenido', d: 'Para quien publica fotos, videos, reels, historias y música.',
       tools: [['cpv', '➕', 'Crear publicación o video', 'Descripción, etiquetas y archivo'], ['dlbib', '📚', 'Biblioteca', 'Historias, reels y borradores'], ['dlmus', '🎵', 'Música', 'Tu dispositivo y Spotify'], ['drl', '📝', 'Borradores y programadas', 'Guarda y programa tus publicaciones'], ['anl', '📊', 'Rendimiento', 'Visualizaciones y reacciones'], ['prem', '💎', 'Contenido Premium', 'Edición rápida de video y efectos'], ['savd', '🔖', 'Guardados', 'Lo que guardaste']] },
     { id: 'profile', n: '👤 Perfiles', d: 'Para personas: tu identidad, privacidad y seguridad.',
-      tools: [['edp', '✏️', 'Editar perfil', 'Nombre, biografía y enlaces'], ['pf8', '🧑‍💻', 'Portafolio', 'Vista pública y descarga'], ['cfg', '⚙️', 'Ajustes y privacidad', 'Cuenta privada, avisos y emojis'], ['sx2set', '🔐', 'Verificación en dos pasos', 'Protege tu cuenta'], ['dlsec', '🕘', 'Actividad de inicio de sesión', 'Fecha y hora exacta de cada acceso'], ['accs', '🔁', 'Cambiar de cuenta', 'Alterna entre tus cuentas'], ['actv', '🕘', 'Actividad reciente', 'Lo último que hiciste'], ['blm', '🚫', 'Bloqueados y ocultos', 'Personas y publicaciones']] },
+      tools: [['edp', '✏️', 'Editar perfil', 'Nombre, biografía y enlaces'], ['pf8', '🧑‍💻', 'Portafolio', 'Vista pública y descarga'], ['cfg', '⚙️', 'Ajustes y privacidad', 'Cuenta privada, avisos y emojis'], ['sx2set', '🔐', 'Verificación en dos pasos', 'Protege tu cuenta'], ['dlsec', '🕘', 'Actividad de inicio de sesión', 'Fecha y hora exacta de cada acceso'], ['actv', '🕘', 'Actividad reciente', 'Lo último que hiciste'], ['blm', '🚫', 'Bloqueados y ocultos', 'Personas y publicaciones']] },
     { id: 'business', n: '💼 Negocios y trabajos', d: 'Para emprendedores, freelancers y profesionales que ofrecen servicios.',
       tools: [['bzd', '🏷️', 'Cuenta profesional', 'Categoría, web y WhatsApp'], ['pgn', '📄', 'Crear página', 'Tu negocio o servicio'], ['pf8', '🧑‍💻', 'Portafolio', 'Muestra tu trabajo'], ['prjm', '🗂️', 'Mis proyectos', 'Hitos y avances'], ['adsd', '📣', 'Promociona tus anuncios', 'Llega a más gente'], ['payo', '💳', 'Cobros', 'Tarjeta para recibir abonos']] },
     { id: 'company', n: '🏢 Empresas', d: 'Para marcas y organizaciones con varias páginas y campañas.',
