@@ -179,8 +179,26 @@ const MEDIAURL = /^https:\/\/[\w.-]+(:\d+)?\/api\/media\/[\w-]{36}$/;
 const MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
 const SIG = { 'image/jpeg': /^ffd8ff/, 'image/png': /^89504e47/, 'image/gif': /^47494638/, 'image/webp': /^52494646/, 'video/mp4': /^.{8}66747970/, 'video/webm': /^1a45dfa3/ };
 
+/* ---------- avisos de inicio de sesión inesperado ---------- */
+const uaLabel = ua => {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';
+  const o = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'otro dispositivo';
+  return b + ' en ' + o;
+};
+const hesc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function alertMail(env, to, i) {
+  if (!env.RESEND_KEY) return;
+  const f = tz => new Intl.DateTimeFormat('es-PE', { dateStyle: 'full', timeStyle: 'long', timeZone: tz }).format(new Date(i.ts));
+  const when = f('America/Lima'), utc = new Date(i.ts).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  const where = [i.city, i.country].filter(Boolean).join(', ') || 'ubicación desconocida', app = env.APP_URL || env.ORIGIN || '';
+  await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Deskline <no-reply@example.com>', to: [to], subject: '⚠️ Nuevo inicio de sesión en tu cuenta de Deskline',
+      text: `Detectamos un inicio de sesión inusual en tu cuenta.\n\nFecha y hora exacta: ${when} (${utc})\nDispositivo: ${i.label}\nUbicación aproximada: ${where}\n\nSi fuiste tú, no tienes que hacer nada. Si no fuiste tú, entra a Deskline, abre Account Center → Actividad de inicio de sesión y pulsa «No fui yo», o cambia tu contraseña con «¿Olvidaste tu contraseña?» ${app}`,
+      html: `<div style="font-family:system-ui,sans-serif;max-width:460px"><h2>Deskline</h2><p><b>⚠️ Detectamos un inicio de sesión inusual en tu cuenta.</b></p><table style="border-collapse:collapse;font-size:15px"><tr><td style="padding:4px 12px 4px 0;color:#666">Fecha y hora exacta</td><td><b>${hesc(when)}</b><br><small>${hesc(utc)}</small></td></tr><tr><td style="padding:4px 12px 4px 0;color:#666">Dispositivo</td><td>${hesc(i.label)}</td></tr><tr><td style="padding:4px 12px 4px 0;color:#666">Ubicación aproximada</td><td>${hesc(where)}</td></tr></table><p>Si fuiste tú, no tienes que hacer nada.</p><p><b>Si no fuiste tú:</b> entra a Deskline, abre <i>Account Center → Actividad de inicio de sesión</i> y pulsa «No fui yo», o cambia tu contraseña con «¿Olvidaste tu contraseña?».</p>${app ? `<p><a href="${hesc(app)}">Abrir Deskline</a></p>` : ''}</div>` }) });
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const H = { 'access-control-allow-origin': env.ORIGIN || '*', 'access-control-allow-headers': 'content-type,authorization,range', 'access-control-allow-methods': 'GET,PUT,POST,OPTIONS', 'content-type': 'application/json',
       'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000' };
     const out = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: H });
@@ -201,7 +219,16 @@ export default {
       const RP = env.RP_ID, ORIGINS = String(env.RP_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
       const body = async () => { try { return await req.json() } catch (e) { return {} } };
       const cleanup = () => Promise.all(['DELETE FROM tok WHERE exp<?1', 'DELETE FROM pre WHERE exp<?1', 'DELETE FROM chal WHERE exp<?1', 'DELETE FROM otp WHERE exp<?1', 'DELETE FROM reg WHERE ts<?1-864e5'].map(q => db.prepare(q).bind(Date.now()).run()));
-      const sessionFor = async email => { const t = await mkSession(db, email); await db.prepare('DELETE FROM pre WHERE email=?').bind(email).run(); return t };
+      const sessionFor = async email => { const t = await mkSession(db, email); await db.prepare('DELETE FROM pre WHERE email=?').bind(email).run(); try { await recordLogin(email) } catch (e) {} return t };
+      const recordLogin = async email => { // guarda cada acceso; si el dispositivo/ubicación es nuevo, marca el aviso y envía correo
+        const label = uaLabel(req.headers.get('user-agent') || ''), cf = req.cf || {}, country = String(cf.country || '').slice(0, 3), city = String(cf.city || '').slice(0, 60);
+        const fp = (await sha(email + '|' + label + '|' + country)).slice(0, 16);
+        const prev = await db.prepare('SELECT COUNT(*) c, SUM(fp=?) s FROM logins WHERE email=?').bind(fp, email).first();
+        const unexpected = !!(prev && prev.c > 0 && !prev.s), ts = Date.now();
+        await db.prepare('INSERT INTO logins(id,email,ts,label,dev,fp,country,city,tz,flag,ok) VALUES(?,?,?,?,?,?,?,?,?,?,NULL)').bind(crypto.randomUUID(), email, ts, label, fp, fp, country, city, '', unexpected ? 1 : 0).run();
+        await db.prepare('DELETE FROM logins WHERE email=? AND id NOT IN (SELECT id FROM logins WHERE email=? ORDER BY ts DESC LIMIT 50)').bind(email, email).run();
+        if (unexpected && await cnt(db, 'la:' + email, 6e5) < 1) { await hit(db, 'la:' + email, 6e5); ctx.waitUntil(alertMail(env, email, { ts, label, country, city }).catch(() => {})); }
+      };
 
       /* ===== registro: 1) correo y contraseña → 2) código por correo → 3) passkey (crea la cuenta) ===== */
       if (req.method === 'POST' && p === '/api/register/start') {
@@ -390,6 +417,21 @@ export default {
         }
         if (req.method === 'POST') { const e = String((await body()).email || '').toLowerCase(); await db.prepare('DELETE FROM sus WHERE email=?').bind(e).run(); await note(e, '✅ Revisamos tu caso y tu cuenta fue reactivada.'); return out({ ok: 1 }) }
       }
+      /* ===== avisos de inicio de sesión inesperado ===== */
+      if (req.method === 'POST' && p === '/api/security/login-event') { // el navegador añade su id de dispositivo y zona horaria al acceso recién creado
+        const b = await body(), dev = String(b.dev || '').replace(/[^\w-]/g, '').slice(0, 40), tz = String(b.tz || '').replace(/[^\w/+-]/g, '').slice(0, 40);
+        if (dev) await db.prepare('UPDATE logins SET dev=?,tz=? WHERE id=(SELECT id FROM logins WHERE email=? ORDER BY ts DESC LIMIT 1) AND ts>?').bind(dev, tz, me, Date.now() - 18e4).run();
+        return out({ ok: 1 });
+      }
+      if (req.method === 'POST' && p === '/api/security/login-review') { // «Fui yo» / «No fui yo»
+        const b = await body(), dev = String(b.dev || '').replace(/[^\w-]/g, '').slice(0, 40);
+        if (dev) await db.prepare('UPDATE logins SET ok=? WHERE id=(SELECT id FROM logins WHERE email=? AND dev=? ORDER BY ts DESC LIMIT 1)').bind(b.ok ? 1 : 0, me, dev).run();
+        return out({ ok: 1 });
+      }
+      if (req.method === 'POST' && p === '/api/security/logout-all') { // cierra TODAS las sesiones de la cuenta
+        await db.prepare('DELETE FROM tok WHERE email=?').bind(me).run(); await db.prepare('DELETE FROM pre WHERE email=?').bind(me).run();
+        return out({ ok: 1 });
+      }
       if (req.method === 'POST' && p === '/api/logout') { await db.prepare('DELETE FROM tok WHERE t=?').bind(th).run(); return out({ ok: 1 }); }
       if (req.method === 'POST' && p === '/api/media') {
         const ct = (req.headers.get('content-type') || '').split(';')[0], max = ct.startsWith('video/') ? 25e6 : 10e6;
@@ -406,8 +448,9 @@ export default {
       if (req.method === 'GET' && p === '/api/me') {
         await db.prepare('INSERT OR IGNORE INTO prof(email,dk,ts) VALUES(?,?,?)').bind(me, b64u(crypto.getRandomValues(new Uint8Array(32))), Date.now()).run();
         const pr = await db.prepare('SELECT first,last,handle,emoji,kind,phone,totp_on FROM prof WHERE email=?').bind(me).first(), n = await db.prepare('SELECT COUNT(*) c FROM pk WHERE email=?').bind(me).first();
+        let lg = []; try { lg = ((await db.prepare('SELECT id,ts,label,dev,tz,country,city FROM logins WHERE email=? AND flag=1 AND ok IS NULL AND ts>? ORDER BY ts DESC LIMIT 10').bind(me, Date.now() - 12096e5).all()).results || []).map(r => ({ id: r.id, t: r.ts, dev: r.dev, tz: r.tz, label: r.label + (r.city || r.country ? ' · ' + [r.city, r.country].filter(Boolean).join(', ') : '') })) } catch (e) {}
         return out({ email: me, admin: ADMIN_OK, prices: PRICE, profile: pr && pr.first && pr.handle ? { first: pr.first, last: pr.last, handle: pr.handle, emoji: pr.emoji, kind: pr.kind, phone: pr.phone } : null,
-          passkeys: n.c, totp: !!(pr && pr.totp_on), sus: sus.active ? { until: sus.until, perm: sus.perm, reason: sus.reason } : null });
+          passkeys: n.c, totp: !!(pr && pr.totp_on), logins: lg, sus: sus.active ? { until: sus.until, perm: sus.perm, reason: sus.reason } : null });
       }
       if (p === '/api/pay' && req.method === 'GET') {
         const { results } = await db.prepare('SELECT id,plan,amount,method,op,status,reason,ts FROM payments WHERE email=? ORDER BY ts DESC LIMIT 10').bind(me).all();

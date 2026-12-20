@@ -14,3 +14,7 @@ CREATE INDEX IF NOT EXISTS pk_email ON pk(email);
 CREATE TABLE IF NOT EXISTS prof(email TEXT PRIMARY KEY, first TEXT, last TEXT, handle TEXT UNIQUE, emoji TEXT, kind TEXT, phone TEXT, ts INTEGER, dk TEXT, totp TEXT, totp_on INTEGER DEFAULT 0, remind INTEGER DEFAULT 0, tctr INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS modlog(id TEXT PRIMARY KEY, email TEXT, ctx TEXT, cats TEXT, sev INTEGER, src TEXT, action TEXT, excerpt TEXT, ts INTEGER);
 CREATE TABLE IF NOT EXISTS sus(email TEXT PRIMARY KEY, strikes INTEGER, until INTEGER, perm INTEGER, reason TEXT, ts INTEGER);
+
+-- v4: historial de accesos y avisos de inicio de sesión inesperado
+CREATE TABLE IF NOT EXISTS logins(id TEXT PRIMARY KEY, email TEXT, ts INTEGER, label TEXT, dev TEXT, fp TEXT, country TEXT, city TEXT, tz TEXT, flag INTEGER DEFAULT 0, ok INTEGER);
+CREATE INDEX IF NOT EXISTS logins_email ON logins(email, ts);
