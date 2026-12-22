@@ -70,7 +70,7 @@ function rule(k, old, inc, me) {
   if (SELF.includes(k)) { const o = { ...(old || {}) }; if (inc && inc[me] !== undefined) o[me] = inc[me]; else delete o[me]; return o; }
   switch (k) {
     case 'dx_plan': return old || {}; // el plan solo cambia al verificar un pago
-    case 'dx_not': { const o = { ...(old || {}) }; for (const e in inc || {}) o[e] = e === me ? inc[e] : merge(o[e] || [], (inc[e] || []).slice(0, 50)); return o; }
+    case 'dx_not': { const o = { ...(old || {}) }; for (const e in inc || {}) o[e] = e === me ? inc[e] : merge(o[e] || [], (inc[e] || []).slice(0, 50).map(x => x && x.type === 'sys' ? { ...x, type: 'user' } : x)); return o; }
     case 'dx_dm': { const o = { ...(old || {}) }; for (const p in inc || {}) { if (!p.split('|').includes(me)) continue; const od = o[p] || []; o[p] = merge(od, (inc[p] || []).filter(m => m.f === me || od.some(x => x.at === m.at && x.f === m.f))); } return o; }
     case 'dx_posts': return mine(old, inc, me, 'by', (x, n) => ({ ...x,
       react: Object.fromEntries([...new Set([...Object.keys(x.react || {}), ...Object.keys(n.react || {})])].map(e => [e, own((x.react || {})[e], (n.react || {})[e], me)])),
@@ -83,7 +83,21 @@ function rule(k, old, inc, me) {
     case 'desklineStories': return mine(old, inc, me, 'authorEmail', (x, n) => ({ ...x, likes: own(x.likes, n.likes, me) }));
   }
 }
-function view(k, v, me) { // cada usuario solo recibe lo que le corresponde
+/* ---------- edad y filtro de desconocidos ---------- */
+const years = d => d ? Math.floor((Date.now() - new Date(d)) / 31557600000) : NaN, validAge = d => /^\d{4}-\d\d-\d\d$/.test(d) && years(d) >= 13 && years(d) < 120;
+const ageTable = db => db.prepare('CREATE TABLE IF NOT EXISTS age(email TEXT PRIMARY KEY, birth TEXT)').run();
+const getBirth = async (db, e) => { await ageTable(db); const r = await db.prepare('SELECT birth FROM age WHERE email=?').bind(e).first(); return r ? r.birth : '' };
+// null = adulto (sin filtro). Menor o edad desconocida: solo quien se sigue mutuamente
+async function safeFor(db, me) {
+  if (years(await getBirth(db, me)) >= 18) return null;
+  const r = await db.prepare('SELECT v FROM state WHERE k=?').bind('dx_fol').first(), f = r ? JSON.parse(r.v) : {};
+  const follows = (a, b) => { const l = f[a]; return Array.isArray(l) ? l.includes(b) : !!l && (l[b] === true || l[b] === 1 || l[b] === 'on') };
+  return o => follows(me, o) && follows(o, me);
+}
+function view(k, v, me, safe) { // cada usuario solo recibe lo que le corresponde
+  if (safe && k === 'dx_dm') return Object.fromEntries(Object.entries(v || {}).filter(([p]) => { const u = p.split('|'); return u.includes(me) && safe(u.find(x => x !== me) || me) }));
+  if (safe && k === 'dx_ch') return (v || []).map(c => ({ ...c, msgs: (c.msgs || []).filter(m => m.f === me || safe(m.f)) }));
+  if (safe && k === 'dx_not') return { [me]: ((v || {})[me] || []).filter(x => x.type === 'sys') };
   if (k === 'dx_plan') return Object.fromEntries(Object.entries(v || {}).filter(([, x]) => x && typeof x === 'object' && x.u > Date.now()));
   if (k === 'dx_dm') return Object.fromEntries(Object.entries(v || {}).filter(([p]) => p.split('|').includes(me)));
   if (k === 'dx_not') return { [me]: (v || {})[me] || [] };
@@ -108,6 +122,12 @@ async function mail(env, to, code, purpose, local) {
     return r.ok ? { ok: 1 } : { error: 'mail' };
   }
   return local && env.DEV_OTP === '1' ? { ok: 1, dev: code } : { error: 'mail' }; // DEV_OTP solo funciona en localhost
+}
+async function sendMail(env, msg) {
+  if (!env.RESEND_KEY) return false;
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Deskline <no-reply@example.com>', ...msg }) });
+  return r.ok;
 }
 async function sendOtp(env, db, email, purpose, ip, local) {
   const old = await db.prepare('SELECT ts FROM otp WHERE email=? AND purpose=?').bind(email, purpose).first();
@@ -230,6 +250,15 @@ export default {
         if (unexpected && await cnt(db, 'la:' + email, 6e5) < 1) { await hit(db, 'la:' + email, 6e5); ctx.waitUntil(alertMail(env, email, { ts, label, country, city }).catch(() => {})); }
       };
 
+      /* ===== soporte: el formulario llega por correo ===== */
+      if (req.method === 'POST' && p === '/api/support') {
+        const b = await body(), e = String(b.email || '').trim(), subject = String(b.subject || '').trim().slice(0, 80), msg = String(b.message || '').trim().slice(0, 1000);
+        if (!emailOk(e) || !subject || !msg) return out({ error: 'datos' }, 400);
+        if (await hit(db, 'sup:' + ip, 36e5) > 5) return out({ error: 'limit' }, 429);
+        const ok = await sendMail(env, { to: ['awerlery23@proton.me'], reply_to: e, subject: `[Soporte ${String(b.id || '').slice(0, 12)}] ${subject}`, text: `Categoría: ${String(b.category || '').slice(0, 40)}\nCorreo: ${e}\n\n${msg}` });
+        return ok ? out({ ok: 1 }) : out({ error: 'mail' }, 503);
+      }
+
       /* ===== registro: 1) correo y contraseña → 2) código por correo → 3) passkey (crea la cuenta) ===== */
       if (req.method === 'POST' && p === '/api/register/start') {
         await cleanup();
@@ -262,10 +291,19 @@ export default {
         await cleanup();
         const b = await body(), e = String(b.email || '').toLowerCase().trim(), pw = String(b.password || '');
         if (!emailOk(e) || pw.length > 128) return out({ error: 'datos' }, 400);
-        if (await cnt(db, 'l:' + e, 9e5) >= 5 || await cnt(db, 'i:' + ip, 9e5) >= 30) return out({ error: 'limit' }, 429);
+        if (await cnt(db, 'i:' + ip, 9e5) >= 30) return out({ error: 'limit' }, 429);
+        // el intento se cuenta ANTES de comprobar, para que no se cuelen intentos simultáneos
+        const now = Date.now(), att = await db.prepare('INSERT INTO att VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=CASE WHEN ?2-ts<900000 THEN n+1 ELSE 1 END, ts=CASE WHEN ?2-ts<900000 THEN ts ELSE ?2 END RETURNING n').bind('l:' + e, now).first();
+        if (att.n > 5) return out({ error: 'locked' }, 429);
         const r = await db.prepare('SELECT hash FROM auth WHERE email=?').bind(e).first();
         const ok = r ? await check(pw, r.hash, env) : (await kdf(pw, new Uint8Array(16), 1000, env), false);
-        if (!ok) { await hit(db, 'l:' + e, 9e5); await hit(db, 'i:' + ip, 9e5); return out({ error: 'bad' }, 401); }
+        if (!ok) {
+          await hit(db, 'i:' + ip, 9e5);
+          if (att.n < 5) return out({ error: 'bad' }, 401);
+          await db.prepare('UPDATE att SET ts=? WHERE k=?').bind(Date.now(), 'l:' + e).run(); // 15 min desde el quinto fallo
+          if (r) ctx.waitUntil(sendMail(env, { to: [e], subject: 'Deskline: contraseña bloqueada durante 15 minutos', text: 'Hubo 5 intentos fallidos de entrar en tu cuenta. El acceso con contraseña queda bloqueado 15 minutos. Puedes entrar con tu passkey. Si no fuiste tú, cambia tu contraseña.' }).catch(() => {}));
+          return out({ error: 'locked' }, 429);
+        }
         await db.prepare('DELETE FROM att WHERE k=?').bind('l:' + e).run();
         if (!r.hash.startsWith('v2$')) await db.prepare('UPDATE auth SET hash=? WHERE email=?').bind(await mkHash(pw, env), e).run();
         const pr = await db.prepare('SELECT totp_on FROM prof WHERE email=?').bind(e).first(), second = pr && pr.totp_on ? 'totp' : 'email';
@@ -365,6 +403,14 @@ export default {
       const lockedOut = req.method !== 'GET' && !['/api/logout'].includes(p) && !p.startsWith('/api/admin/') && sus.active;
       if (lockedOut) return SUSP(); // cuenta suspendida: solo puede ver su estado y cerrar sesión
 
+      if (req.method === 'POST' && p === '/api/birth') { // cuentas ya creadas; no se puede cambiar después
+        const d = String((await body()).birth || '');
+        if (!validAge(d)) return out({ error: 'birth' }, 400);
+        await ageTable(db);
+        await db.prepare('INSERT OR IGNORE INTO age VALUES(?,?)').bind(me, d).run();
+        return out({ ok: 1, protected: !(years(await getBirth(db, me)) >= 18) });
+      }
+
       /* ===== perfil con nombre real, clave local, 2FA y moderación ===== */
       if (req.method === 'GET' && p === '/api/key') {
         const r = await db.prepare('SELECT dk FROM prof WHERE email=?').bind(me).first();
@@ -375,6 +421,8 @@ export default {
         const locked = cur && cur.first && cur.last;
         const first = locked ? cur.first : realName(b.first), last = locked ? cur.last : realName(b.last), handle = String(b.handle || '').toLowerCase().trim();
         if (!first || !last) return out({ error: 'name' }, 400);
+        const birth = await getBirth(db, me) || String(b.birth || '');
+        if (!validAge(birth)) return out({ error: 'birth' }, 400);
         if (!/^[a-z0-9_.]{3,20}$/.test(handle) || RESERVED.test(handle)) return out({ error: 'handle' }, 400);
         const emoji = String(b.emoji || '🙂').slice(0, 8), kind = b.kind === 'b' ? 'b' : 'p', phone = /^\+\d{7,15}$/.test(b.phone || '') ? b.phone : '';
         if (!locked || handle !== cur.handle) { // los textos del perfil también pasan por moderación
@@ -383,6 +431,7 @@ export default {
           if (await db.prepare('SELECT 1 x FROM prof WHERE handle=? AND email!=?').bind(handle, me).first()) return out({ error: 'taken' }, 409);
         }
         await db.prepare('UPDATE prof SET first=?,last=?,handle=?,emoji=?,kind=?,phone=? WHERE email=?').bind(first, last, handle, emoji, kind, phone, me).run();
+        await db.prepare('INSERT OR IGNORE INTO age VALUES(?,?)').bind(me, birth).run();
         return out({ ok: 1, profile: { first, last, handle, emoji, kind } });
       }
       if (p.startsWith('/api/2fa/') && req.method === 'POST') {
@@ -449,7 +498,8 @@ export default {
         await db.prepare('INSERT OR IGNORE INTO prof(email,dk,ts) VALUES(?,?,?)').bind(me, b64u(crypto.getRandomValues(new Uint8Array(32))), Date.now()).run();
         const pr = await db.prepare('SELECT first,last,handle,emoji,kind,phone,totp_on FROM prof WHERE email=?').bind(me).first(), n = await db.prepare('SELECT COUNT(*) c FROM pk WHERE email=?').bind(me).first();
         let lg = []; try { lg = ((await db.prepare('SELECT id,ts,label,dev,tz,country,city FROM logins WHERE email=? AND flag=1 AND ok IS NULL AND ts>? ORDER BY ts DESC LIMIT 10').bind(me, Date.now() - 12096e5).all()).results || []).map(r => ({ id: r.id, t: r.ts, dev: r.dev, tz: r.tz, label: r.label + (r.city || r.country ? ' · ' + [r.city, r.country].filter(Boolean).join(', ') : '') })) } catch (e) {}
-        return out({ email: me, admin: ADMIN_OK, prices: PRICE, profile: pr && pr.first && pr.handle ? { first: pr.first, last: pr.last, handle: pr.handle, emoji: pr.emoji, kind: pr.kind, phone: pr.phone } : null,
+        const born = await getBirth(db, me);
+        return out({ email: me, birth_set: !!born, protected: !(years(born) >= 18), admin: ADMIN_OK, prices: PRICE, profile: pr && pr.first && pr.handle ? { first: pr.first, last: pr.last, handle: pr.handle, emoji: pr.emoji, kind: pr.kind, phone: pr.phone } : null,
           passkeys: n.c, totp: !!(pr && pr.totp_on), logins: lg, sus: sus.active ? { until: sus.until, perm: sus.perm, reason: sus.reason } : null });
       }
       if (p === '/api/pay' && req.method === 'GET') {
@@ -485,8 +535,8 @@ export default {
         }
       }
       if (req.method === 'GET' && p === '/api/state') {
-        const { results } = await db.prepare('SELECT k,v,ver FROM state').all(), s = {};
-        for (const r of results) s[r.k] = { ver: r.ver, value: view(r.k, JSON.parse(r.v), me) };
+        const { results } = await db.prepare('SELECT k,v,ver FROM state').all(), s = {}, safe = await safeFor(db, me);
+        for (const r of results) s[r.k] = { ver: r.ver, value: view(r.k, JSON.parse(r.v), me, safe) };
         return out(s);
       }
       const m = p.match(/^\/api\/state\/(\w+)$/);
@@ -496,8 +546,10 @@ export default {
         const { value } = JSON.parse(txt);
         const cur = await db.prepare('SELECT v,ver FROM state WHERE k=?').bind(k).first();
         const nv = rule(k, cur && JSON.parse(cur.v), san(value), me), ver = (cur ? cur.ver : 0) + 1;
+        const safe = await safeFor(db, me);
+        if (safe && k === 'dx_ch') for (const c of nv) { const o = c.owner === me && cur && JSON.parse(cur.v).find(x => x.id === c.id); if (o) c.msgs = merge(o.msgs || [], c.msgs || []) } // no borrar lo que el filtro oculta
         await db.prepare('INSERT INTO state VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,ver=excluded.ver').bind(k, JSON.stringify(nv), ver).run();
-        return out({ ver, value: view(k, nv, me) });
+        return out({ ver, value: view(k, nv, me, safe) });
       }
       return out({ error: 'not found' }, 404);
     } catch (e) { return out({ error: 'server' }, 500); }
