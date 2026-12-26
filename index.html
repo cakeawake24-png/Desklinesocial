@@ -4,7 +4,7 @@
 <script>
 // CONFIGURA AQUÍ: la URL de tu Worker y la clave PÚBLICA PGP de awerlery23@proton.me
 window.DESKLINE_API = "";
-window.DESKLINE_MAIL_API = ""; // URL del servidor que envía los códigos
+window.DESKLINE_MAIL_API = "https://api.desklinesocial.loan"; // Worker de registro
 window.DESKLINE_PGP = ``;
 </script>
   <meta charset="UTF-8" />
@@ -4110,10 +4110,10 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;msg('Co
    if(!/^\S+@\S+\.\S+$/.test(email))return msg('Correo no válido.');
    if(pw.length<15||!/\p{Ll}/u.test(pw)||!/\p{Lu}/u.test(pw)||!/\d/.test(pw)||!/[^\p{L}\d]/u.test(pw))return msg('La contraseña necesita 15+ caracteres, mayúscula, minúscula, número y símbolo.');
    if(!await okCode(sec,code))return msg('Código de 6 dígitos incorrecto. Agrega la clave en tu app de autenticación.');
-   let pk=null;if(canPk()){msg('Crea tu passkey (obligatorio)…');pk=await newPk(email)}
+   let pk=window.dkPk?.id||null;if(!pk&&canPk()){msg('Crea tu passkey (obligatorio)…');pk=await newPk(email)}
    const salt=rnd(16),iv=rnd(12),d=await derive(pw,salt);
    const data=b64(await C.encrypt({name:'AES-GCM',iv},d.key,enc.encode(JSON.stringify({name,email,sec}))));
-   save({salt:b64(salt),iv:b64(iv),hash:d.hash,data,pk,fails:0,until:0,id:dkNewId(),rm:email,un:name,...window.dkPending});dkApply();enter(name)
+   save({rpId:window.dkPk?.rpId,salt:b64(salt),iv:b64(iv),hash:d.hash,data,pk,fails:0,until:0,id:dkNewId(),rm:email,un:name,...window.dkPending});dkApply();enter(name)
  }else{if(!a)return msg('No hay cuenta aquí. Usa Registrarse.');
    if(Date.now()<a.until)return msg(`Bloqueado. Espera ${Math.ceil((a.until-Date.now())/60000)} min.`);
    const d=await derive(pw,ub(a.salt));let p=null;
@@ -4131,13 +4131,13 @@ $('#grec').onclick=()=>{const d=document.createElement('dialog');d.className='dk
   if(![a.rm,a.un,a.id].some(x=>x&&x.toLowerCase()===u))return say('Los datos no coinciden con la cuenta de este dispositivo.');
   try{say('Enviando…');await api('/api/recover/start',{email:a.rm});mail=a.rm;q('#r2').hidden=false;say('Revisa tu correo. El código vence en 10 minutos.')}catch(e){say(e.message)}};
  q('#rv').onclick=async()=>{const p=q('#rp').value,a=load();if(p.length<15||!/\p{Ll}/u.test(p)||!/\p{Lu}/u.test(p)||!/\d/.test(p)||!/[^\p{L}\d]/u.test(p))return say('Usa 15+ caracteres, mayúscula, minúscula, número y símbolo.');
-  try{if(a.pk){if(!canPk())throw Error('Abre Deskline por https para usar tu passkey.');await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:ub(a.pk)}],userVerification:'required'}})}
+  try{if(a.pk){if(!canPk())throw Error('Abre Deskline por https para usar tu passkey.');await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:a.rpId,allowCredentials:[{type:'public-key',id:ub(a.pk)}],userVerification:'required'}})}
    await api('/api/recover/verify',{email:mail,code:q('#rc').value.trim()});
    const s=[...rnd(32)].map(x=>B32[x&31]).join(''),salt=rnd(16),iv=rnd(12),k=await derive(p,salt);
    save({...a,salt:b64(salt),iv:b64(iv),hash:k.hash,data:b64(await C.encrypt({name:'AES-GCM',iv},k.key,enc.encode(JSON.stringify({name:a.un,email:mail,sec:s})))),fails:0,until:0});
    q('#r2').hidden=q('#rs').hidden=q('#ru').hidden=true;say('Contraseña cambiada. Agrega esta clave nueva en tu app de autenticación antes de cerrar: '+s)}catch(e){say(e.message)}}};
 $('#gin').onclick=()=>{mode='in';draw()};$('#gup').onclick=()=>{mode='up';draw()};
-$('#gpk').onclick=async()=>{if(!load()?.pk||!canPk())return msg('No hay una passkey en este dispositivo. Regístrate primero.');try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:ub(load().pk)}],userVerification:'required'}});enter()}catch(x){msg('No se pudo usar la passkey.')}};
+$('#gpk').onclick=async()=>{if(!load()?.pk||!canPk())return msg('No hay una passkey en este dispositivo. Regístrate primero.');try{await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:load().rpId,allowCredentials:[{type:'public-key',id:ub(load().pk)}],userVerification:'required'}});enter()}catch(x){msg('No se pudo usar la passkey.')}};
 $('#gg').onclick=()=>enter();
 let sure=false;$('#gr').onclick=()=>{if(!sure){sure=true;return msg('Pulsa otra vez para borrar la cuenta de este dispositivo.')}localStorage.removeItem(K);sure=false;mode='up';draw()};
 document.body.style.overflow='hidden';draw();
@@ -4198,18 +4198,36 @@ if(gate&&gate.isConnected){
  const mbox=add('<div><input id="gmc" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Código de 6 dígitos enviado al correo" placeholder="Código de 6 dígitos del correo" style="width:100%;box-sizing:border-box"><button type="button" style="font-size:13px;text-decoration:underline;margin-top:6px">Reenviar código</button></div>',q('#gm'));
  const mc=mbox.querySelector('input'),again=mbox.querySelector('button');
  let sentTo='',okMail='',sentAt=0,sending=false;
- const mailBase=()=>(window.DESKLINE_MAIL_API||window.DESKLINE_API||'').replace(/\/$/,'');
+ const mailBase=()=>location.protocol==='file:'?'':(window.DESKLINE_MAIL_API||window.DESKLINE_API||'').replace(/\/$/,'');
  const mail=()=>q('#ge').value.trim().toLowerCase();
- const post=async(path,body)=>{const r=await fetch(mailBase()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw Error('No se pudo conectar con el servidor.')}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Error del servidor.')};
- const sendCode=async()=>{if(sending)return;const to=mail();
+ let pre='',token='',retry=false;
+ const ERR={datos:'Revisa los datos.',weak:'La contraseña es demasiado débil.',limit:'Demasiados intentos. Prueba más tarde.',exists:'Ese correo ya tiene cuenta.',mail:'No se pudo enviar el correo.',wait:'Espera un minuto para pedir otro código.',expired:'El código venció. Pulsa Reenviar.',tries:'Demasiados intentos. Pulsa Reenviar.',bad:'Código incorrecto.',auth:'La sesión de registro venció. Vuelve a empezar.',passkey:'No se pudo validar la passkey.',chal:'La solicitud venció. Inténtalo de nuevo.',dup:'Esa passkey ya está registrada.',config:'El servidor no está bien configurado.',name:'Revisa tu nombre y apellido.',handle:'Ese @usuario no está permitido. Elige otro.',taken:'Ese @usuario ya está en uso. Elige otro.',moderation:'El perfil no cumple las normas.'};
+ const post=async(path,body,tk)=>{const r=await fetch(mailBase()+path,{method:'POST',headers:{'Content-Type':'application/json',...(tk?{Authorization:'Bearer '+tk}:{})},body:JSON.stringify(body)}).catch(()=>{throw Error('No se pudo conectar con el servidor.')}),j=await r.json().catch(()=>({}));if(!r.ok){const e=Error(ERR[j.error]||'Error del servidor.');e.code=j.error;throw e}return j};
+ const run=async fn=>{if(sending)return;sending=true;try{await fn()}catch(e){if(e.code==='taken'||e.code==='handle'){retry=true;paint()}msg(e.code||!e.name||e.name==='Error'?e.message:'No se completó la passkey. Inténtalo de nuevo.')}finally{sending=false}};
+ const sendCode=()=>run(async()=>{const to=mail();
   if(!/^\S+@\S+\.\S+$/.test(to))return msg('Correo no válido.');
   const left=Math.ceil((sentAt+6e4-Date.now())/1000);if(to===sentTo&&left>0)return msg(`Espera ${left} s para reenviar.`);
-  sending=true;msg('Enviando código…');
-  try{await post('/api/verify/start',{email:to});sentTo=to;sentAt=Date.now();mc.value='';paint();msg('Te enviamos un código a '+to+'. Vence en 10 minutos.')}catch(e){msg(e.message)}finally{sending=false}};
- const checkCode=async()=>{if(sending)return;const to=mail(),code=mc.value.trim();
+  msg('Enviando código…');
+  await post(to===sentTo?'/api/register/resend':'/api/register/start',{email:to,password:pw.value});
+  sentTo=to;sentAt=Date.now();mc.value='';paint();msg('Te enviamos un código a '+to+'. Vence en 10 minutos.')});
+ const checkCode=()=>run(async()=>{const to=mail(),code=mc.value.trim();
   if(!/^\d{6}$/.test(code))return msg('Escribe los 6 dígitos que llegaron a tu correo.');
-  sending=true;msg('Comprobando…');
-  try{await post('/api/verify/check',{email:to,code});if(step===1&&isUp()&&mail()===to){okMail=to;step=2;msg('');paint()}}catch(e){msg(e.message)}finally{sending=false}};
+  msg('Comprobando…');
+  const j=await post('/api/register/verify',{email:to,code});
+  if(step===1&&isUp()&&mail()===to){pre=j.pre;okMail=to;step=2;msg('');paint()}});
+ const bin=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const url=x=>btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const makePasskey=()=>run(async()=>{if(!window.PublicKeyCredential)return msg('Este navegador no admite passkeys.');
+  msg('Crea tu passkey…');
+  const {cid,options:o}=await post('/api/passkey/options',{},pre);
+  o.challenge=bin(o.challenge);o.user.id=bin(o.user.id);o.excludeCredentials=(o.excludeCredentials||[]).map(c=>({...c,id:bin(c.id)}));
+  const c=await navigator.credentials.create({publicKey:o}),r=c.response;
+  const j=await post('/api/passkey/create',{cid,credential:{id:c.id,type:c.type,response:{clientDataJSON:url(r.clientDataJSON),attestationObject:url(r.attestationObject),transports:r.getTransports?.()||[]}}},pre);
+  token=j.token;window.dkPk={id:btoa(String.fromCharCode(...new Uint8Array(c.rawId))),rpId:o.rp.id};step=3;msg('');paint()});
+ const saveProfile=()=>run(async()=>{const n=q('#gname').value.trim().split(/\s+/),cut=n.length>3?n.length-2:1;
+  msg('Guardando perfil…');
+  await post('/api/profile',{first:n.slice(0,cut).join(' '),last:n.slice(cut).join(' '),handle:user.value.trim().replace(/^@/,''),emoji},token);
+  retry=false;step=4;msg('');paint()});
  again.onclick=sendCode;
  q('#ge').addEventListener('input',()=>{if(isUp()&&step===1){msg('');paint()}});
  let emoji='🙂',photo='',step=0,human=0;
@@ -4227,7 +4245,8 @@ if(gate&&gate.isConnected){
   q('#gname').hidden=av.hidden=!(u&&!lock&&step===3);q('#g2').hidden=terms.hidden=!(u&&!lock&&step===4);if(u)q('#gc').hidden=lock||step!==4;
   const main=q('form>.b:not(#gpk):not(#gkeep)');main.hidden=lock;main.textContent=!u?'Entrar':step===4?'Crear mi cuenta':'Siguiente';
   const onMail=u&&!lock&&step===1&&!!mailBase()&&okMail!==mail();
-  mbox.hidden=!(onMail&&sentTo===mail());if(onMail)main.textContent=sentTo===mail()?'Verificar código':'Enviar código'};
+  mbox.hidden=!(onMail&&sentTo===mail());if(onMail)main.textContent=sentTo===mail()?'Verificar código':'Enviar código';
+  if(token&&step===3){back.hidden=true;user.hidden=!retry}};
  const create=form.onsubmit;
  const finish=()=>{state.profile.emoji=emoji;state.profile.handle='@'+user.value.trim().replace(/^@/,'');state.profile.bio=bio.value.trim();window.dkPending={handle:state.profile.handle,bio:state.profile.bio,emoji};create.call(form,{preventDefault(){}})};
  const cap=add('<div class="cp" style="border:1px solid #cbd5e1;border-radius:14px;padding:10px;display:grid;gap:6px;text-align:center"></div>',terms);
@@ -4256,14 +4275,17 @@ if(gate&&gate.isConnected){
   const v=pw.value;
   if(step===0){if(!/^@?\w{3,20}$/.test(user.value.trim()))return msg('Elige un @usuario de 3 a 20 letras, números o _.');if(v.length<15||!/\p{Ll}/u.test(v)||!/\p{Lu}/u.test(v)||!/\d/.test(v)||!/[^\p{L}\d]/u.test(v))return msg('Usa 15+ caracteres con mayúscula, minúscula, número y símbolo.');if(v!==pw2.value)return msg('Las contraseñas no coinciden.')}
   if(step===1&&!/^\S+@\S+\.\S+$/.test(q('#ge').value.trim()))return msg('Correo no válido.');
+  if(step===0&&mailBase()&&localStorage.getItem('dk_acc'))return msg('Ya hay una cuenta en este dispositivo. Usa Iniciar sesión.');
   if(step===1&&mailBase()&&okMail!==mail())return sentTo===mail()?checkCode():sendCode();
   if(step===3&&!/^\p{L}{2,}(\s+\p{L}{2,})+$/u.test(q('#gname').value.trim()))return msg('Escribe tu nombre y apellido.');
+  if(mailBase()&&step===2&&!token)return makePasskey();
+  if(mailBase()&&step===3){if(!/^@?\w{3,20}$/.test(user.value.trim()))return msg('Elige un @usuario válido.');return saveProfile()}
   if(step<4){step++;return paint()}
   if(!/^\d{6}$/.test(q('#gc').value.trim()))return msg('Escribe el código de 6 dígitos.');
   if(!terms.querySelector('input').checked)return msg('Acepta las normas para continuar.');
   finish()};
  back.onclick=()=>{step--;msg('');paint()};
- up.addEventListener('click',()=>{step=0;paint()});q('#gin').addEventListener('click',paint);paint();
+ up.addEventListener('click',()=>{step=0;pre=token=sentTo=okMail='';retry=false;window.dkPk=null;paint()});q('#gin').addEventListener('click',paint);paint();
  new MutationObserver(()=>{const a=document.getElementById('miniAvatar');if(photo&&a&&!gate.isConnected&&!a.querySelector('img'))a.innerHTML=`<img src="${photo}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`}).observe(document.body,{childList:true,subtree:true});
 }
 /* Modelo de reels e historia */
