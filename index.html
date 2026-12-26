@@ -4,6 +4,7 @@
 <script>
 // CONFIGURA AQUÍ: la URL de tu Worker y la clave PÚBLICA PGP de awerlery23@proton.me
 window.DESKLINE_API = "";
+window.DESKLINE_MAIL_API = ""; // URL del servidor que envía los códigos
 window.DESKLINE_PGP = ``;
 </script>
   <meta charset="UTF-8" />
@@ -4193,6 +4194,24 @@ if(gate&&gate.isConnected){
  const back=add('<button type="button">Atrás</button>',q('#gg'));
  const bio=add('<textarea rows="3" maxlength="160" placeholder="Biografía" aria-label="Biografía" style="padding:12px 14px;border:1px solid #cbd5e1;border-radius:14px;background:#fff;color:#111"></textarea>',q('#g2'));
  const rules=add('<p style="font-size:12px;line-height:1.5">'+'Al continuar aceptas las normas de la comunidad: sin odio, violencia, insultos ni contenido ilegal. Un sistema automático con IA revisa lo que publicas y las infracciones suspenden la cuenta.'+' <button type="button" style="text-decoration:underline" onclick="dkLegal(0)">Términos</button> · <button type="button" style="text-decoration:underline" onclick="dkLegal(1)">Privacidad</button></p>',q('#gm'));
+ /* Verificación del correo con código de 6 dígitos */
+ const mbox=add('<div><input id="gmc" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Código de 6 dígitos enviado al correo" placeholder="Código de 6 dígitos del correo" style="width:100%;box-sizing:border-box"><button type="button" style="font-size:13px;text-decoration:underline;margin-top:6px">Reenviar código</button></div>',q('#gm'));
+ const mc=mbox.querySelector('input'),again=mbox.querySelector('button');
+ let sentTo='',okMail='',sentAt=0,sending=false;
+ const mailBase=()=>(window.DESKLINE_MAIL_API||window.DESKLINE_API||'').replace(/\/$/,'');
+ const mail=()=>q('#ge').value.trim().toLowerCase();
+ const post=async(path,body)=>{const r=await fetch(mailBase()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw Error('No se pudo conectar con el servidor.')}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Error del servidor.')};
+ const sendCode=async()=>{if(sending)return;const to=mail();
+  if(!/^\S+@\S+\.\S+$/.test(to))return msg('Correo no válido.');
+  const left=Math.ceil((sentAt+6e4-Date.now())/1000);if(to===sentTo&&left>0)return msg(`Espera ${left} s para reenviar.`);
+  sending=true;msg('Enviando código…');
+  try{await post('/api/verify/start',{email:to});sentTo=to;sentAt=Date.now();mc.value='';paint();msg('Te enviamos un código a '+to+'. Vence en 10 minutos.')}catch(e){msg(e.message)}finally{sending=false}};
+ const checkCode=async()=>{if(sending)return;const to=mail(),code=mc.value.trim();
+  if(!/^\d{6}$/.test(code))return msg('Escribe los 6 dígitos que llegaron a tu correo.');
+  sending=true;msg('Comprobando…');
+  try{await post('/api/verify/check',{email:to,code});if(step===1&&isUp()&&mail()===to){okMail=to;step=2;msg('');paint()}}catch(e){msg(e.message)}finally{sending=false}};
+ again.onclick=sendCode;
+ q('#ge').addEventListener('input',()=>{if(isUp()&&step===1){msg('');paint()}});
  let emoji='🙂',photo='',step=0,human=0;
  av.querySelectorAll('button').forEach(b=>b.onclick=()=>{emoji=b.textContent;av.querySelectorAll('button').forEach(x=>x.style.borderColor=x===b?'#A3122F':'transparent')});
  av.querySelector('input').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{photo=r.result;av.querySelector('span').style.backgroundImage=`url(${photo})`};r.readAsDataURL(f)};
@@ -4204,9 +4223,11 @@ if(gate&&gate.isConnected){
   cap.hidden=!lock;if(!lock)clearInterval(timer);else captcha();fx.hidden=false;bar.hidden=!u||lock;back.hidden=!u||lock||!step;
   bar.innerHTML=names.map((n,i)=>`<span style="${i===step?'color:#A3122F;font-weight:700':''}">${i+1}<br>${n}</span>`).join('');
   user.hidden=pw2.hidden=gen.hidden=note.hidden=!(u&&!lock&&step===0);bio.hidden=!(u&&!lock&&step===3);rules.hidden=!u||lock;pw.hidden=!at(0);q('#ge').hidden=!at(1);
-  info.hidden=!(u&&!lock&&(step===1||step===2));info.textContent=step===1?'Usarás este correo para entrar.':'Al crear tu cuenta, tu dispositivo te pedirá la passkey (huella, rostro o PIN).';
+  info.hidden=!(u&&!lock&&(step===1||step===2));info.textContent=step===1?'Usarás este correo para entrar.'+((window.DESKLINE_MAIL_API||window.DESKLINE_API)?'':' (Modo de prueba: el envío del código aún no está conectado.)'):'Al crear tu cuenta, tu dispositivo te pedirá la passkey (huella, rostro o PIN).';
   q('#gname').hidden=av.hidden=!(u&&!lock&&step===3);q('#g2').hidden=terms.hidden=!(u&&!lock&&step===4);if(u)q('#gc').hidden=lock||step!==4;
-  const main=q('form>.b:not(#gpk):not(#gkeep)');main.hidden=lock;main.textContent=!u?'Entrar':step===4?'Crear mi cuenta':'Siguiente'};
+  const main=q('form>.b:not(#gpk):not(#gkeep)');main.hidden=lock;main.textContent=!u?'Entrar':step===4?'Crear mi cuenta':'Siguiente';
+  const onMail=u&&!lock&&step===1&&!!mailBase()&&okMail!==mail();
+  mbox.hidden=!(onMail&&sentTo===mail());if(onMail)main.textContent=sentTo===mail()?'Verificar código':'Enviar código'};
  const create=form.onsubmit;
  const finish=()=>{state.profile.emoji=emoji;state.profile.handle='@'+user.value.trim().replace(/^@/,'');state.profile.bio=bio.value.trim();window.dkPending={handle:state.profile.handle,bio:state.profile.bio,emoji};create.call(form,{preventDefault(){}})};
  const cap=add('<div class="cp" style="border:1px solid #cbd5e1;border-radius:14px;padding:10px;display:grid;gap:6px;text-align:center"></div>',terms);
@@ -4235,6 +4256,7 @@ if(gate&&gate.isConnected){
   const v=pw.value;
   if(step===0){if(!/^@?\w{3,20}$/.test(user.value.trim()))return msg('Elige un @usuario de 3 a 20 letras, números o _.');if(v.length<15||!/\p{Ll}/u.test(v)||!/\p{Lu}/u.test(v)||!/\d/.test(v)||!/[^\p{L}\d]/u.test(v))return msg('Usa 15+ caracteres con mayúscula, minúscula, número y símbolo.');if(v!==pw2.value)return msg('Las contraseñas no coinciden.')}
   if(step===1&&!/^\S+@\S+\.\S+$/.test(q('#ge').value.trim()))return msg('Correo no válido.');
+  if(step===1&&mailBase()&&okMail!==mail())return sentTo===mail()?checkCode():sendCode();
   if(step===3&&!/^\p{L}{2,}(\s+\p{L}{2,})+$/u.test(q('#gname').value.trim()))return msg('Escribe tu nombre y apellido.');
   if(step<4){step++;return paint()}
   if(!/^\d{6}$/.test(q('#gc').value.trim()))return msg('Escribe el código de 6 dígitos.');
