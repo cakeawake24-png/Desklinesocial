@@ -190,7 +190,7 @@ async function alertMail(env, to, i) {
   if (!env.RESEND_KEY) return;
   const f = tz => new Intl.DateTimeFormat('es-PE', { dateStyle: 'full', timeStyle: 'long', timeZone: tz }).format(new Date(i.ts));
   const when = f('America/Lima'), utc = new Date(i.ts).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  const where = [i.city, i.country].filter(Boolean).join(', ') || 'ubicación desconocida', app = env.APP_URL || env.ORIGIN || '';
+  const where = [i.city, i.country].filter(Boolean).join(', ') || 'ubicación desconocida', app = env.APP_URL || String(env.ORIGIN || '').split(',')[0];
   await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ from: env.MAIL_FROM || 'Deskline <no-reply@example.com>', to: [to], subject: '⚠️ Nuevo inicio de sesión en tu cuenta de Deskline',
       text: `Detectamos un inicio de sesión inusual en tu cuenta.\n\nFecha y hora exacta: ${when} (${utc})\nDispositivo: ${i.label}\nUbicación aproximada: ${where}\n\nSi fuiste tú, no tienes que hacer nada. Si no fuiste tú, entra a Deskline, abre Account Center → Actividad de inicio de sesión y pulsa «No fui yo», o cambia tu contraseña con «¿Olvidaste tu contraseña?» ${app}`,
@@ -199,7 +199,8 @@ async function alertMail(env, to, i) {
 
 export default {
   async fetch(req, env, ctx) {
-    const H = { 'access-control-allow-origin': env.ORIGIN || '*', 'access-control-allow-headers': 'content-type,authorization,range', 'access-control-allow-methods': 'GET,PUT,POST,OPTIONS', 'content-type': 'application/json',
+    const list = String(env.ORIGIN || '*').split(',').map(x => x.trim()), from = req.headers.get('origin'), allow = list.includes(from) ? from : list[0];
+    const H = { 'access-control-allow-origin': allow, vary: 'Origin', 'access-control-allow-headers': 'content-type,authorization,range', 'access-control-allow-methods': 'GET,PUT,POST,OPTIONS', 'content-type': 'application/json',
       'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000' };
     const out = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: H });
     if (req.method === 'OPTIONS') return new Response(null, { headers: H });
