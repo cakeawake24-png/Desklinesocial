@@ -18,3 +18,12 @@ CREATE TABLE IF NOT EXISTS sus(email TEXT PRIMARY KEY, strikes INTEGER, until IN
 -- v4: historial de accesos y avisos de inicio de sesión inesperado
 CREATE TABLE IF NOT EXISTS logins(id TEXT PRIMARY KEY, email TEXT, ts INTEGER, label TEXT, dev TEXT, fp TEXT, country TEXT, city TEXT, tz TEXT, flag INTEGER DEFAULT 0, ok INTEGER);
 CREATE INDEX IF NOT EXISTS logins_email ON logins(email, ts);
+
+-- v5: páginas Deskline (/d/usuario)
+CREATE TABLE IF NOT EXISTS deskline_pages(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT NOT NULL UNIQUE, title TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', theme TEXT NOT NULL, is_published INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS deskline_blocks(id TEXT PRIMARY KEY, page_id TEXT NOT NULL REFERENCES deskline_pages(id) ON DELETE CASCADE, type TEXT NOT NULL CHECK (type IN ('link','post_embed','text','gallery')), position INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_deskline_blocks_page_pos ON deskline_blocks(page_id, position);
+
+-- v6: vistas de reels sin duplicados
+CREATE TABLE IF NOT EXISTS reel_views(reel_id TEXT NOT NULL, viewer TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(reel_id, viewer));
+CREATE TABLE IF NOT EXISTS reel_stats(reel_id TEXT PRIMARY KEY, vistas INTEGER NOT NULL DEFAULT 0);

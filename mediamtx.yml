@@ -1,0 +1,9 @@
+authMethod: http
+authHTTPAddress: http://127.0.0.1:3000/api/streams/auth
+webrtc: yes
+hls: yes
+rtmp: no
+rtsp: no
+srt: no
+paths:
+  all_others:

@@ -14,6 +14,9 @@
 /* Monto cobrado (en centavos) → plan y días. Debe coincidir con tus 4 links.
    Si cobras en soles u otra moneda, añade/ajusta filas (moneda:monto). */
 const IZI_PLANS = {
+  'PEN:1900':  { plan: 'pro',    days: 30  },   // Pro     S/ 19.00
+  'PEN:5200':  { plan: 'studio', days: 30  },   // Studio  S/ 52.00
+  'PEN:10430': { plan: 'stage',  days: 30  },   // Stage   S/ 104.30
   'USD:500':   { plan: 'pro',    days: 30  },   // Pro mensual    $5
   'USD:1400':  { plan: 'studio', days: 30  },   // Studio mensual $14
   'USD:5000':  { plan: 'pro',    days: 365 },   // Pro anual      $50
@@ -114,7 +117,7 @@ export async function handleIzipayIPN(request, env) {
 
    2) En la respuesta de GET /api/me, añade:
         const p = await getPlan(env, <correo del usuario>);
-        body.plan = p.plan;  body.plan_until = p.until;      // 'free' | 'pro' | 'studio'
+        body.plan = p.plan;  body.plan_until = p.until;      // 'free' | 'pro' | 'studio' | 'stage'
       y usa esos mismos valores para limitar funciones en el servidor
       (salas de 50 personas, 10.000 caracteres, etc.). El navegador es solo vista.
 
