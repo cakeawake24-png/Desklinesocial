@@ -6265,5 +6265,103 @@ dialog{max-width:calc(100vw - 16px)!important;max-height:92dvh;overflow:auto}
 .reels-snap.dkr{bottom:calc(57px + env(safe-area-inset-bottom))!important}
 }
 </style>
+<style id="dk-nx-css">
+.nx-row{flex-wrap:wrap}.nx-row>div:first-child{flex-wrap:wrap}.nx-act{display:flex;justify-content:flex-end;gap:8px;width:100%}
+.nx,#nx-panel,.nx-row{--l:#e2e8f0;--a:#6d3df2;--s:#f1ecff}html.dark .nx,html.dark #nx-panel,html.dark .nx-row{--l:#334155;--s:#2a2350}
+.nx{background:#fff;color:#0f172a;border:1px solid var(--l);font-size:13px}html.dark .nx{background:#111827;color:#f1f5f9}
+.nx input:not([type=radio]),.nx select,.nx textarea{width:100%;border:1px solid var(--l);border-radius:10px;padding:8px 10px;background:transparent;color:inherit}.nx select option{color:#0f172a}
+.nx-pop{position:absolute;z-index:9000;width:240px;border-radius:14px;padding:10px;display:grid;gap:8px;box-shadow:0 10px 30px #0003}
+.nx-dlg{border-radius:18px;padding:20px;width:min(560px,94vw);max-height:92vh;overflow:auto}.nx-dlg[open]{display:grid;gap:10px;margin:auto}.nx-dlg::backdrop{background:#0007}
+.nx-dlg header,.nx-dlg footer{display:flex;justify-content:space-between;align-items:center}.nx-dlg footer{justify-content:flex-end;gap:10px}.nx-dlg h3{font-size:18px;font-weight:800}
+.nx-p,.nx-b{border-radius:10px;padding:8px 16px;font-weight:700;font-size:12px}.nx-p{background:linear-gradient(90deg,#6d3df2,#a24bf5);color:#fff}.nx-b{border:1px solid var(--l)}
+.nx-i{text-align:left;padding:5px;border-radius:8px}.nx-i:hover{background:var(--s)}
+.nx-emo{display:grid;grid-template-columns:repeat(6,1fr);font-size:18px}
+.nx-loc{font-size:12px;font-weight:600}.nx-loc.on{background:var(--s);color:var(--a)}
+.nx-card{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:center;border:1px solid var(--l);border-radius:14px;padding:14px;cursor:pointer}.nx-card:has(:checked){border-color:var(--a)}.nx-card i{font-size:24px;font-style:normal}.nx-card small{display:block;opacity:.7}
+.nx-go{grid-column:1/-1;border-radius:10px;padding:10px;background:#57534e;color:#fff;font-weight:700}.nx-go.live{background:#3b1020}.nx-go.up{background:transparent;color:inherit;border:1px dashed var(--l)}
+.nx-tabs{display:grid;grid-template-columns:1fr 1fr;background:#64748b1f;border-radius:10px;padding:3px}.nx-tabs button{padding:7px;border-radius:8px}.nx-tabs .on{background:#fff;color:#0f172a;font-weight:700}
+.nx-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;margin-top:8px}.nx-line input{width:90px;background:transparent;outline-offset:2px}
+.nx-c{border:1px solid var(--l);border-radius:20px;padding:4px 10px}.nx-c.on{border-color:var(--a);background:var(--s)}
+.nx-new,.nx-2{display:flex;gap:8px;flex-wrap:wrap}.nx-2>*{flex:1;min-width:140px}.nx-new input{flex:1;width:auto!important}
+.nx-pr{display:flex;gap:8px;align-items:center;text-align:left;padding:7px;border-radius:10px}.nx-pr span{flex:1}.nx-pr.on{background:var(--s)}.nx-pr em{font-style:normal;font-size:11px;border:1px solid var(--l);border-radius:20px;padding:1px 8px}.nx-pr em.g{color:#15803d}
+.nx-grid{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.nx-t{position:relative;width:180px;height:180px}.nx-t img,.nx-t video{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.nx-x,.nx-ed{position:absolute;top:6px;background:#000a;color:#fff;border-radius:20px;padding:3px 9px;font-size:11px}.nx-x{right:6px}.nx-ed{left:6px}
+.nx-add{flex:1;min-width:180px;min-height:120px;border:1px dashed var(--l);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px}
+</style>
+<script id="dk-nx">
+(()=>{
+const E=v=>window.dkClean(v),load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const C=Object.assign({files:[],tags:[],hd:true,auto:false,loc:'',proj:''},load('dk_borr',{}));C.files=[];if(C.text)state.composerText=C.text;
+const $=s=>document.querySelector(s),any=()=>C.files.length||C.loc||C.proj;
+let pop,dlg;
+const shut=()=>{pop?.remove();pop=null},close=()=>{dlg?.close();dlg?.remove();dlg=null};
+const pick=(max,accept='image/jpeg,image/png,video/mp4,video/quicktime,video/webm')=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=true;i.onchange=()=>{for(const f of i.files){if(C.files.length>=5){showToast('Máximo 5 archivos');break}if(f.size>max*1048576){showToast(`${f.name} supera ${max} MB`);continue}C.files.push({url:URL.createObjectURL(f),video:f.type.startsWith('video')})}close();paint()};i.click()};
+function paint(){
+ const pub=$('#composerPublish');if(!pub)return;let row=pub.closest('.nx-row')||pub.parentElement;row.classList.add('nx-row');
+ let loc=row.querySelector('.nx-loc');if(!loc){loc=document.createElement('button');loc.type='button';loc.className='dk-tool nx-loc';loc.dataset.nx='loc';row.firstElementChild.append(loc);const a=document.createElement('div');a.className='nx-act';a.innerHTML='<button type="button" class="nx-b" data-nx="draft">Guardar borrador</button>';a.append(pub);row.append(a)}
+ loc.classList.toggle('on',!!(C.loc||C.proj));loc.innerHTML='📍 '+(C.loc||C.proj?[C.loc&&E(C.loc),C.proj&&'💼 '+E(C.proj)].filter(Boolean).join(' | '):'Agregar ubicación / proyecto');
+ let p=$('#nx-panel');if(!p){p=document.createElement('div');p.id='nx-panel';row.before(p)}
+ p.innerHTML=C.files.length?`<div class="nx-grid">${C.files.map((f,i)=>`<div class="nx-t">${f.video?`<video src="${f.url}" controls playsinline></video>`:`<img src="${f.url}" alt="">`}<button type="button" class="nx-x" data-nx="del" data-i="${i}" aria-label="Quitar">✕</button><button type="button" class="nx-ed" data-nx="edit" data-i="${i}">✂ Recortar / Editar</button></div>`).join('')}${C.files.length<5?'<button type="button" class="nx-add" data-nx="more">＋<b>Agregar más fotos o videos (Máx. 5)</b><small>Soporta JPG, PNG, MP4 hasta 100MB</small></button>':''}</div>
+ <div class="nx-line"><b>Etiquetas:</b>${C.tags.map((t,i)=>`<button type="button" class="nx-c" data-nx="untag" data-i="${i}" title="Quitar">#${E(t)}</button>`).join('')}<input id="nx-tag" placeholder="+ Agregar" aria-label="Agregar etiqueta" maxlength="30"></div>
+ <div class="nx-line"><b>Calidad / Formato:</b><button type="button" class="nx-c ${C.hd?'on':''}" data-nx="hd">Alta resolución (HD)</button><button type="button" class="nx-c ${C.auto?'on':''}" data-nx="auto">Habilitar reproducción auto</button></div>`:'';
+ if(C.files.length)pub.disabled=false;
+}
+function popover(btn,html){shut();pop=document.createElement('div');pop.className='nx nx-pop';pop.innerHTML=html;document.body.append(pop);const r=btn.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(r.left+scrollX-40,scrollX+innerWidth-pop.offsetWidth-8))+'px';pop.style.top=r.bottom+scrollY+8+'px'}
+function modal(title,body,ok,label){shut();close();dlg=document.createElement('dialog');dlg.className='nx nx-dlg';dlg.innerHTML=`<header><h3>${title}</h3><button type="button" data-nx="close" aria-label="Cerrar">✕</button></header>${body}<footer><button type="button" class="nx-b" data-nx="close">Cancelar</button><button type="button" class="nx-p" data-nx="${ok}">${label}</button></footer>`;document.body.append(dlg);dlg.showModal();dlg.oncancel=()=>setTimeout(close)}
+const EMO=[['😀','feliz'],['🚀','cohete'],['😆','risa'],['⭐','estrella'],['🎵','musica'],['🛠️','herramientas'],['🙂','sonrisa'],['😃','alegre'],['✨','brillo'],['😔','triste'],['🗞️','noticia'],['🌟','destello'],['🍾','botella'],['⚡','rayo'],['💻','laptop'],['📖','libro'],['📸','camara'],['📦','caja'],['📈','grafico'],['👍','bien'],['🎯','meta'],['😊','contento'],['🛰️','satelite']];
+const vid=sel=>{const o=[['cam','🎥','Grabar video con cámara','Graba directamente usando tu cámara web o dispositivo móvil.','Iniciar grabación'],['live','🔴','Transmitir en vivo','Inicia una transmisión en directo para tu comunidad con chat en tiempo real.','Configurar transmisión'],['up','📄','Subir archivo MP4 / MOV','Sube un video grabado previamente desde tu computadora (Máx. 500MB).','Explorar archivos']];
+ modal('Grabar o Subir Video',o.map(([k,i,t,d,b])=>`<label class="nx-card"><input type="radio" name="nxv" value="${k}" ${k===sel?'checked':''}><i>${i}</i><span><b>${t}</b><small>${d}</small></span><button type="button" class="nx-go ${k}" data-nx="vgo" data-k="${k}">${b}</button></label>`).join(''),'vok','Continuar')};
+const go=k=>{if(k==='up')return pick(500,'video/mp4,video/quicktime,video/webm');close();window.dkStudio?.(k==='live'?'live':'reels')};
+const PL=['Lima, Perú','Miraflores, Lima, Perú','San Isidro, Lima, Perú'];
+const projects=()=>[['Estación Meteorológica ESP32','En curso','14 bitácoras'],['Estudio Atlas - Monitoreo Ambiental','En curso','8 bitácoras'],['IoT Smart Home','Borrador',''],['Robot Móvil Autónomo','Archivado',''],...load('dk_proy',[]).map(n=>[n,'Borrador',''])];
+let T={};
+function place(tab){
+ const chips=(a,k,i)=>a.map(v=>`<button type="button" class="nx-c ${T[k]===v?'on':''}" data-nx="set" data-k="${k}" data-v="${E(v)}">${i} ${E(v)}</button>`).join('');
+ const names=projects().map(p=>p[0]);
+ const sel=`<select id="nx-sel" aria-label="Proyecto"><option value="">${tab==='u'?'Proyecto (opcional)':'Seleccionar proyecto...'}</option>${names.map(n=>`<option ${T.proj===n?'selected':''}>${E(n)}</option>`).join('')}</select>`;
+ const nuevo='<div class="nx-new"><input id="nx-np" placeholder="Nombre del nuevo proyecto" aria-label="Nombre del nuevo proyecto"><button type="button" class="nx-c" data-nx="newp">＋ Crear nuevo proyecto</button></div>';
+ modal('Agregar ubicación / proyecto',`<div class="nx-tabs">${[['u','📍 Ubicación'],['p','💼 Proyecto']].map(([k,l])=>`<button type="button" class="${k===tab?'on':''}" data-nx="tab" data-k="${k}">${l}</button>`).join('')}</div><input id="nx-q" type="search" placeholder="🔍 ${tab==='u'?'Buscar ubicación o proyecto...':'Buscar proyecto...'}" aria-label="Buscar">`+
+ (tab==='u'?`<b>Ubicación actual o destino</b><input id="nx-l" value="${E(T.loc)}" placeholder="Lima, Perú" aria-label="Ubicación"><b>Proyecto asociado</b>${sel}<b>Ubicaciones sugeridas:</b><div class="nx-line">${chips(PL,'loc','📍')}</div><b>Proyectos recientes:</b><div class="nx-line">${chips(names.slice(0,2),'proj','📁')}</div>${nuevo}`
+ :`<b>Proyecto seleccionado</b>${sel}${nuevo}<b>Tus proyectos activos</b>${projects().map(([n,s,b])=>`<button type="button" class="nx-pr ${T.proj===n?'on':''}" data-nx="set" data-k="proj" data-v="${E(n)}"><span>📁 ${E(n)}</span><em class="${s==='En curso'?'g':''}">${s}</em><small>${b} ${T.proj===n?'✓':''}</small></button>`).join('')}<b>Rol / Fase del proyecto (opcional)</b><div class="nx-2"><select id="nx-f" aria-label="Fase"><option>Fase de prototipado / Pruebas</option><option>Idea</option><option>Producción</option></select><select id="nx-r" aria-label="Rol"><option>Desarrollo de hardware</option><option>Desarrollo de software</option><option>Diseño</option></select></div>`),
+ 'place',tab==='u'?'Agregar':'Agregar proyecto');
+ T.tab=tab;
+}
+const act={
+ close,more:()=>pick(100),del:b=>{C.files.splice(b.dataset.i,1);paint()},untag:b=>{C.tags.splice(b.dataset.i,1);paint()},hd:()=>{C.hd=!C.hd;paint()},auto:()=>{C.auto=!C.auto;paint()},
+ draft:()=>{keep('dk_borr',{...C,files:[],text:$('#composerText').value});showToast(C.files.length?'Borrador guardado (sin los archivos)':'Borrador guardado')},
+ edit:b=>{const f=C.files[b.dataset.i];if(f.video){modal('Recortar video','<div class="nx-2"><input id="nx-a" type="number" min="0" placeholder="Inicio (seg)" aria-label="Inicio en segundos"><input id="nx-z" type="number" min="0" placeholder="Fin (seg)" aria-label="Fin en segundos"></div>','trim','Aplicar');T.f=f;return}const m=new Image;m.onload=()=>{const s=Math.min(m.width,m.height),c=document.createElement('canvas');c.width=c.height=s;c.getContext('2d').drawImage(m,(m.width-s)/2,(m.height-s)/2,s,s,0,0,s,s);f.url=c.toDataURL('image/jpeg',.92);paint()};m.src=f.url},
+ trim:()=>{const a=+$('#nx-a').value||0,z=+$('#nx-z').value||0;T.f.url=T.f.url.split('#')[0]+`#t=${a}${z>a?','+z:''}`;close();paint()},
+ code:()=>{const v=$('#nx-code').value.trim();shut();if(v)dkInsert('\n```\n'+v+'\n```\n')},
+ link:()=>{const v=$('#nx-url').value.trim();if(!/^https:\/\/[^\s<>"']+$/.test(v))return showToast('El enlace debe empezar con https://');shut();dkInsert(' '+v+' ')},
+ emo:b=>{dkInsert(b.textContent);shut()},gif:()=>{shut();dkEmojiPost()},
+ vopen:b=>vid(b.dataset.k),vgo:b=>go(b.dataset.k),vok:()=>go(dlg.querySelector('[name=nxv]:checked')?.value||'cam'),
+ loc:()=>{T={loc:C.loc||'Lima, Perú',proj:C.proj};place('u')},tab:b=>place(b.dataset.k),
+ set:b=>{T[b.dataset.k]=b.dataset.v;place(T.tab)},
+ newp:()=>{const n=$('#nx-np').value.trim();if(!n)return showToast('Escribe el nombre del proyecto');keep('dk_proy',[...load('dk_proy',[]),n]);T.proj=n;place(T.tab)},
+ place:()=>{if(T.tab==='u')C.loc=T.loc.trim();C.proj=T.proj;close();paint()}
+};
+const tool={'Grabar video':b=>popover(b,'<b>Grabar / Subir video</b>'+[['cam','🔴 Grabar video con cámara'],['live','🔴 Transmitir en vivo'],['up','🟢 Subir archivo MP4/MOV']].map(([k,l])=>`<button type="button" class="nx-i" data-nx="vopen" data-k="${k}">${l}</button>`).join('')),
+ 'Insertar código':b=>popover(b,'<b>Insertar código</b><select aria-label="Lenguaje"><option>Lenguaje: C++ / Arduino (ESP32)</option><option>Python</option><option>JavaScript</option></select><textarea id="nx-code" rows="5" aria-label="Código">void setup() {\n  Serial.begin(115200);\n  ...\n}</textarea><button type="button" class="nx-p" data-nx="code">Insertar bloque</button>'),
+ 'Insertar enlace':b=>popover(b,'<b>Agregar enlace</b><input id="nx-url" type="url" placeholder="https://github.com/usuario/estacion-esp32" aria-label="Enlace"><button type="button" class="nx-p" data-nx="link">Vincular</button>'),
+ 'Emojis y GIF':b=>popover(b,`<input id="nx-es" type="search" placeholder="🔍 Buscar emoji..." aria-label="Buscar emoji"><div class="nx-emo">${EMO.map(([e,n])=>`<button type="button" data-nx="emo" data-n="${n}">${e}</button>`).join('')}</div><button type="button" class="nx-i" data-nx="gif">Stickers y GIF…</button>`)};
+addEventListener('click',e=>{
+ const b=e.target.closest('button');let f;
+ if(b?.closest('.nx-row')){f=tool[b.getAttribute('aria-label')];if(b.dataset.studio==='post')f=()=>pick(100)}
+ if(!f&&b?.dataset.nx)f=act[b.dataset.nx];
+ if(f){e.preventDefault();e.stopPropagation();f(b)}else if(pop&&!pop.contains(e.target))shut();
+},true);
+addEventListener('input',e=>{const t=e.target,v=t.value.toLowerCase();
+ if(t.id==='nx-es')pop.querySelectorAll('[data-n]').forEach(x=>x.hidden=!x.dataset.n.includes(v));
+ if(t.id==='nx-q')dlg.querySelectorAll('.nx-pr,[data-nx=set]').forEach(x=>x.style.display=x.dataset.v.toLowerCase().includes(v)?'':'none');
+ if(t.id==='nx-l')T.loc=t.value;if(t.id==='nx-sel')T.proj=t.value});
+addEventListener('keydown',e=>{if(e.key==='Escape')shut();if(e.key==='Enter'&&e.target.id==='nx-tag'){e.preventDefault();const v=e.target.value.replace(/[#\s]/g,'');if(v&&!C.tags.includes(v))C.tags.push(v);paint();$('#nx-tag').focus()}});
+const compose=window.dkCompose;window.dkCompose=el=>{compose(el);if(C.files.length)$('#composerPublish').disabled=false};
+const publish=window.publishPost;window.publishPost=(...a)=>{const t=$('#composerText');if(t&&!t.value.trim()&&C.files.length)t.value='Nuevo avance compartido.';const n=state.posts.length;publish(...a);if(state.posts.length===n)return;
+ const meta=[C.loc&&'📍 '+E(C.loc),C.proj&&'💼 '+E(C.proj),...(C.files.length?C.tags.map(x=>'#'+E(x)):[])].filter(Boolean).join(' · ');
+ state.posts[0].text+=(meta?`<br><small>${meta}</small>`:'')+C.files.map(f=>f.video?`<video src="${f.url}" controls playsinline ${C.auto?'autoplay muted':''} style="width:100%;border-radius:12px;margin-top:8px"></video>`:`<img src="${f.url}" alt="" style="width:100%;border-radius:12px;margin-top:8px">`).join('');
+ if(any()){Object.assign(C,{files:[],tags:[],loc:'',proj:''})}keep('dk_borr',{});renderView()};
+const draw=window.renderView;window.renderView=(...a)=>{shut();draw(...a);paint()};paint();
+})();
+</script>
 </body>
 </html>
