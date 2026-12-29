@@ -6795,21 +6795,25 @@ box.innerHTML=`<h4>Verificación de seguridad</h4>
 <p class="msg" role="status"></p>`;
 gm.before(box);
 const $=q=>box.querySelector(q),cells=[...box.querySelectorAll('.box input')],say=(t,ok)=>{$('.msg').textContent=t;$('.msg').classList.toggle('ok',!!ok)};
-const base=()=>location.protocol==='file:'?'':(window.DESKLINE_API||'').replace(/\/$/,'');
-let phone='',code='',exp=0,tries=0,verified=false,busy=false,next=0;
-const post=async(path,body)=>{const r=await fetch(base()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error();return r.json()};
+let conf=null,verifier=null,phone='',exp=0,tries=0,verified=false,busy=false,next=0;
 const step=n=>box.querySelectorAll('[data-s]').forEach(x=>x.hidden=x.dataset.s!==String(n));
 const tick=()=>{const s=Math.ceil((next-Date.now())/1000),b=$('[data-a=send2]');b.disabled=s>0;b.textContent=s>0?`Reenviar código en ${s}s`:'Reenviar código';$('[data-a=send]').disabled=s>0};
 setInterval(tick,500);tick();
+const rc=document.createElement('div');box.append(rc);
+const errores={'auth/billing-not-enabled':'Falta activar la facturación en Firebase. Usa un número de prueba.','auth/operation-not-allowed':'SMS no permitido para este país o proveedor desactivado.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.','auth/invalid-phone-number':'Número de móvil no válido.','auth/too-many-requests':'Demasiados intentos. Prueba más tarde.','auth/quota-exceeded':'Se agotó la cuota diaria de SMS.'};
 async function send(){if(busy||Date.now()<next)return;const n=$('[type=tel]').value.replace(/\D/g,''),cc=$('select').value;if(n.length<8||n.length>12)return say('Ingresa un número de móvil válido.');
-busy=true;try{let demo='';if(base())await post('/phone/send',{phone:cc+n});else{const r=new Uint32Array(1);do crypto.getRandomValues(r);while(r[0]>=4294000000);demo=code=String(r[0]%1e6).padStart(6,'0')}
-phone=cc+n;exp=Date.now()+3e5;tries=0;verified=false;next=Date.now()+6e4;$('[data-s="2"] b').textContent=`${cc} ••• •• ${n.slice(-2)}`;cells.forEach(c=>{c.value='';c.disabled=false});$('[data-a=check]').disabled=false;step(2);tick();cells[0].focus();say(demo?`Modo demo, no se envió ningún SMS. Código: ${demo}`:'')}catch(e){say('No se pudo enviar el SMS. Inténtalo más tarde.')}finally{busy=false}}
-async function check(){if(busy||verified)return;const v=cells.map(c=>c.value).join('');if(v.length<6)return say('Completa los 6 dígitos.');if(Date.now()>exp)return say('El código venció. Pide uno nuevo.');if(tries>=5)return say('Demasiados intentos. Pide un código nuevo.');
-busy=true;tries++;const sent=phone;try{const good=base()?(await post('/phone/verify',{phone,code:v})).ok===true:v===code;if(sent!==phone)return;if(!good)return say(`Código incorrecto. Te quedan ${5-tries} intentos.`);verified=true;code='';cells.forEach(c=>c.disabled=true);$('[data-a=check]').disabled=true;say(base()?'✔ Móvil verificado':'✔ Código correcto (modo demo)',true)}catch(e){say('No se pudo verificar el código.')}finally{busy=false}}
+if(location.protocol==='file:')return say('Abre la app desde tu dominio para recibir el SMS.');
+if(!window.dkFirebase)return say('Firebase aún no carga. Inténtalo de nuevo.');
+busy=true;say('Enviando…');try{const F=await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),auth=F.getAuth(window.dkFirebase);auth.languageCode='es';
+verifier?.clear();const el=document.createElement('div');rc.replaceChildren(el);verifier=new F.RecaptchaVerifier(auth,el,{size:'invisible'});
+conf=await F.signInWithPhoneNumber(auth,cc+n,verifier);
+phone=cc+n;exp=Date.now()+3e5;tries=0;verified=false;next=Date.now()+6e4;$('[data-s="2"] b').textContent=`${cc} ••• •• ${n.slice(-2)}`;cells.forEach(c=>{c.value='';c.disabled=false});$('[data-a=check]').disabled=false;step(2);tick();cells[0].focus();say('')}catch(e){console.error(e);say(errores[e.code]||'No se pudo enviar el SMS. Inténtalo más tarde.')}finally{busy=false}}
+async function check(){if(busy||verified||!conf)return;const v=cells.map(c=>c.value).join('');if(v.length<6)return say('Completa los 6 dígitos.');if(Date.now()>exp)return say('El código venció. Pide uno nuevo.');if(tries>=5)return say('Demasiados intentos. Pide un código nuevo.');
+busy=true;tries++;const sent=phone;try{await conf.confirm(v);if(sent!==phone)return;verified=true;cells.forEach(c=>c.disabled=true);$('[data-a=check]').disabled=true;say('✔ Móvil verificado',true)}catch(e){say(e.code==='auth/invalid-verification-code'?`Código incorrecto. Te quedan ${5-tries} intentos.`:'No se pudo verificar el código.')}finally{busy=false}}
 const fill=(i,t)=>{const d=t.replace(/\D/g,'').slice(0,6-i);[...d].forEach((x,k)=>cells[i+k].value=x);if(d)cells[Math.min(i+d.length,5)].focus()};
 cells.forEach((c,i)=>{c.oninput=()=>{const t=c.value;c.value='';fill(i,t)};c.onkeydown=e=>{if(e.key==='Backspace'&&!c.value&&i)cells[i-1].focus()}});
 box.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();e.target.type==='tel'?send():check()}};
-box.onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a==='send'||a==='send2')send();else if(a==='check')check();else if(a==='change'){phone=code='';verified=false;step(1);say('')}};
+box.onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a==='send'||a==='send2')send();else if(a==='check')check();else if(a==='change'){phone='';conf=null;verified=false;step(1);say('')}};
 const isUp=()=>up.getAttribute('aria-pressed')==='true',show=()=>box.hidden=!isUp();new MutationObserver(show).observe(up,{attributes:true});show();
 addEventListener('submit',e=>{if(!gate.isConnected||!gate.contains(e.target)||!isUp()||verified)return;e.preventDefault();e.stopImmediatePropagation();say('Primero verifica tu número móvil.');box.scrollIntoView({block:'center'})},true);
 })();</script>
