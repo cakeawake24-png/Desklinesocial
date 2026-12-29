@@ -99,12 +99,13 @@ async function upState(db, k, fn) {
 /* ---------- códigos por correo (6 dígitos, 10 min, 5 intentos, se guardan con hash) ---------- */
 const rnd6 = () => { const a = new Uint32Array(1); let n; do { crypto.getRandomValues(a); n = a[0] } while (n >= 4294000000); return String(n % 1e6).padStart(6, '0') };
 async function mail(env, to, code, purpose, local) {
+  const min = purpose === 'reset' ? 2 : 10;
   const why = purpose === 'reg' ? 'confirmar tu correo y crear tu cuenta' : purpose === 'reset' ? 'cambiar tu contraseña' : 'iniciar sesión';
   if (env.RESEND_KEY) {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({ from: env.MAIL_FROM || 'Deskline <no-reply@example.com>', to: [to], subject: `${code} es tu código de Deskline`,
-        text: `Tu código de Deskline para ${why} es ${code}. Vence en 10 minutos. Si no fuiste tú, ignora este mensaje y no compartas el código con nadie.`,
-        html: `<div style="font-family:system-ui,sans-serif;max-width:420px"><h2>Deskline</h2><p>Tu código para ${why}:</p><p style="font-size:34px;letter-spacing:8px;font-weight:700">${code}</p><p style="color:#555">Vence en 10 minutos. Si no fuiste tú, ignora este mensaje y no compartas el código con nadie.</p></div>` }) });
+        text: `Tu código de Deskline para ${why} es ${code}. Vence en ${min} minutos. Si no fuiste tú, ignora este mensaje y no compartas el código con nadie.`,
+        html: `<div style="font-family:system-ui,sans-serif;max-width:420px"><h2>Deskline</h2><p>Tu código para ${why}:</p><p style="font-size:34px;letter-spacing:8px;font-weight:700">${code}</p><p style="color:#555">Vence en ${min} minutos. Si no fuiste tú, ignora este mensaje y no compartas el código con nadie.</p></div>` }) });
     return r.ok ? { ok: 1 } : { error: 'mail' };
   }
   return local && env.DEV_OTP === '1' ? { ok: 1, dev: code } : { error: 'mail' }; // DEV_OTP solo funciona en localhost
@@ -114,7 +115,7 @@ async function sendOtp(env, db, email, purpose, ip, local) {
   if (old && Date.now() - old.ts < 6e4) return { error: 'wait' };
   if (await hit(db, 'o:' + email, 36e5) > 6 || await hit(db, 'oi:' + ip, 36e5) > 30) return { error: 'limit' };
   const code = rnd6();
-  await db.prepare('INSERT INTO otp VALUES(?,?,?,?,0,?) ON CONFLICT(email,purpose) DO UPDATE SET code=excluded.code,exp=excluded.exp,tries=0,ts=excluded.ts').bind(email, purpose, await sha(code + email + env.PEPPER), Date.now() + 6e5, Date.now()).run();
+  await db.prepare('INSERT INTO otp VALUES(?,?,?,?,0,?) ON CONFLICT(email,purpose) DO UPDATE SET code=excluded.code,exp=excluded.exp,tries=0,ts=excluded.ts').bind(email, purpose, await sha(code + email + env.PEPPER), Date.now() + (purpose === 'reset' ? 12e4 : 6e5), Date.now()).run();
   return await mail(env, email, code, purpose, local);
 }
 async function checkOtp(env, db, email, purpose, code) {
@@ -151,9 +152,9 @@ const newTok = () => crypto.randomUUID() + crypto.randomUUID();
 async function mkSession(db, email) { const t = newTok(); await db.prepare('INSERT INTO tok VALUES(?,?,?)').bind(await sha(t), email, Date.now() + 6048e5).run(); return t }
 async function mkPre(db, email, kind, min) { const t = newTok(); await db.prepare('INSERT INTO pre VALUES(?,?,?,?)').bind(await sha(t), email, kind, Date.now() + min * 6e4).run(); return t }
 const getPre = async (db, t) => t ? await db.prepare('SELECT email,kind FROM pre WHERE t=? AND exp>?').bind(await sha(t), Date.now()).first() : null;
-async function newChal(db, kind, email) {
+async function newChal(db, kind, email, ttl = 3e5) {
   const id = crypto.randomUUID(), c = b64u(crypto.getRandomValues(new Uint8Array(32)));
-  await db.prepare('INSERT INTO chal VALUES(?,?,?,?,?)').bind(id, c, email || '', kind, Date.now() + 3e5).run();
+  await db.prepare('INSERT INTO chal VALUES(?,?,?,?,?)').bind(id, c, email || '', kind, Date.now() + ttl).run();
   return { id, c };
 }
 async function popChal(db, id, kind) { // un solo uso
@@ -172,7 +173,7 @@ function realName(v) {
   return FAKE.test(k) ? '' : v;
 }
 const COMMON = /^(password|contrasena|12345678|123456789|1234567890|qwertyuiop|iloveyou|admin1234|letmein123|abc123456)/i;
-const pwOk = pw => pw.length >= 10 && pw.length <= 128 && /[a-z]/i.test(pw) && /\d/.test(pw) && /[^\w\s]|_/.test(pw) && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && !COMMON.test(pw);
+const pwOk = pw => pw.length >= 15 && pw.length <= 128 && /[a-z]/i.test(pw) && /\d/.test(pw) && /[^\w\s]|_/.test(pw) && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && !COMMON.test(pw);
 const emailOk = e => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
 
 const MEDIAURL = /^https:\/\/[\w.-]+(:\d+)?\/api\/media\/[\w-]{36}$/;
@@ -231,10 +232,22 @@ export default {
         if (unexpected && await cnt(db, 'la:' + email, 6e5) < 1) { await hit(db, 'la:' + email, 6e5); ctx.waitUntil(alertMail(env, email, { ts, label, country, city }).catch(() => {})); }
       };
 
+      /* ===== reCAPTCHA: se activa al definir el secreto RECAPTCHA_SECRET ===== */
+      const human = async pass => !env.RECAPTCHA_SECRET || !!await db.prepare("SELECT 1 x FROM chal WHERE id=? AND kind='cap' AND email=? AND exp>?").bind(String(pass || ''), ip, Date.now()).first();
+      if (req.method === 'POST' && p === '/api/captcha') {
+        if (!env.RECAPTCHA_SECRET) return out({ error: 'config' }, 500);
+        if (await hit(db, 'cp:' + ip, 36e5) > 60) return out({ error: 'limit' }, 429);
+        const form = new URLSearchParams({ secret: env.RECAPTCHA_SECRET, response: String((await body()).token || ''), remoteip: ip });
+        const j = await (await fetch('https://www.google.com/recaptcha/api/siteverify', { method: 'POST', body: form })).json();
+        if (!j.success || (ORIGINS.length && !ORIGINS.some(o => new URL(o).hostname === j.hostname))) return out({ error: 'captcha' }, 400);
+        return out({ pass: (await newChal(db, 'cap', ip, 6e5)).id });
+      }
+
       /* ===== registro: 1) correo y contraseña → 2) código por correo → 3) passkey (crea la cuenta) ===== */
       if (req.method === 'POST' && p === '/api/register/start') {
         await cleanup();
         const b = await body(), e = String(b.email || '').toLowerCase().trim(), pw = String(b.password || '');
+        if (!await human(b.captcha)) return out({ error: 'captcha' }, 400);
         if (!emailOk(e)) return out({ error: 'datos' }, 400);
         if (!pwOk(pw)) return out({ error: 'weak' }, 400);
         if (await hit(db, 'r:' + ip, 36e5) > 10) return out({ error: 'limit' }, 429);
@@ -291,19 +304,54 @@ export default {
 
       /* ===== recuperar contraseña: código por correo → contraseña nueva (cierra todas las sesiones) ===== */
       if (req.method === 'POST' && p === '/api/reset/start') {
-        const e = String((await body()).email || '').toLowerCase().trim();
+        const b = await body(), e = String(b.email || '').toLowerCase().trim();
+        if (!await human(b.captcha)) return out({ error: 'captcha' }, 400);
         if (!emailOk(e)) return out({ error: 'datos' }, 400);
         if (await hit(db, 'rs:' + ip, 36e5) > 10) return out({ error: 'limit' }, 429);
         let dev; if (await db.prepare('SELECT 1 x FROM auth WHERE email=?').bind(e).first()) { const m = await sendOtp(env, db, e, 'reset', ip, local); if (m.error === 'mail') return out({ error: 'mail' }, 503); dev = m.dev }
         return out({ ok: 1, dev }); // misma respuesta exista o no la cuenta
       }
-      if (req.method === 'POST' && p === '/api/reset/verify') {
-        const b = await body(), e = String(b.email || '').toLowerCase().trim(), pw = String(b.password || '');
-        if (!emailOk(e) || !pwOk(pw)) return out({ error: 'weak' }, 400);
+      // paso 2: el código del correo se cambia por un ticket de 10 minutos
+      if (req.method === 'POST' && p === '/api/reset/check') {
+        const b = await body(), e = String(b.email || '').toLowerCase().trim();
         if (await cnt(db, 'rsv:' + ip, 9e5) >= 10) return out({ error: 'limit' }, 429);
-        if ((await checkOtp(env, db, e, 'reset', String(b.code || '').trim())) !== 'ok') { await hit(db, 'rsv:' + ip, 9e5); return out({ error: 'bad' }, 400) }
+        if (!emailOk(e) || (await checkOtp(env, db, e, 'reset', String(b.code || '').trim())) !== 'ok') { await hit(db, 'rsv:' + ip, 9e5); return out({ error: 'bad' }, 400) }
+        return out({ ticket: (await newChal(db, 'rst', e, 6e5)).id });
+      }
+      const ticketOf = async id => await db.prepare("SELECT email FROM chal WHERE id=? AND kind='rst' AND exp>?").bind(String(id || ''), Date.now()).first();
+      // desafío de la llave: nuevo en cada petición, vence en 2 minutos
+      if (req.method === 'POST' && p === '/api/reset/key') {
+        if (!RP) return out({ error: 'config' }, 500);
+        if (await hit(db, 'rk:' + ip, 36e5) > 40) return out({ error: 'limit' }, 429);
+        const t = await ticketOf((await body()).ticket);
+        if (!t) return out({ error: 'expired' }, 400);
+        const keys = (await db.prepare('SELECT id,tr FROM pk WHERE email=?').bind(t.email).all()).results;
+        if (!keys.length) return out({});
+        const c = await newChal(db, 'rk', t.email, 12e4);
+        return out({ cid: c.id, options: { challenge: c.c, rpId: RP, timeout: 120000, userVerification: 'required', hints: ['security-key', 'client-device'],
+          allowCredentials: keys.map(k => ({ type: 'public-key', id: k.id, transports: k.tr ? k.tr.split(',') : undefined })) } });
+      }
+      // paso 3: contraseña nueva + firma de la llave
+      if (req.method === 'POST' && p === '/api/reset/verify') {
+        const b = await body(), pw = String(b.password || '');
+        if (!pwOk(pw)) return out({ error: 'weak' }, 400);
+        if (await cnt(db, 'rsv:' + ip, 9e5) >= 10) return out({ error: 'limit' }, 429);
+        const t = await ticketOf(b.ticket);
+        if (!t) return out({ error: 'expired' }, 400);
+        const e = t.email;
+        if (await db.prepare('SELECT 1 x FROM pk WHERE email=?').bind(e).first()) {
+          const ch = await popChal(db, b.cid, 'rk');
+          if (!ch || ch.email !== e) return out({ error: 'expired' }, 400);
+          try {
+            const row = await db.prepare('SELECT * FROM pk WHERE id=? AND email=?').bind(String(b.credential?.id || ''), e).first();
+            if (!row) throw new Error('no');
+            const ctr = await verifyGet(b.credential, ch.c, ORIGINS, RP, row);
+            await db.prepare('UPDATE pk SET ctr=? WHERE id=?').bind(ctr, row.id).run();
+          } catch (x) { await hit(db, 'rsv:' + ip, 9e5); return out({ error: 'passkey' }, 401) }
+        }
+        if (!await popChal(db, b.ticket, 'rst')) return out({ error: 'expired' }, 400);
         await db.prepare('UPDATE auth SET hash=? WHERE email=?').bind(await mkHash(pw, env), e).run();
-        await db.prepare('DELETE FROM tok WHERE email=?').bind(e).run();
+        for (const q of ['DELETE FROM tok WHERE email=?', 'DELETE FROM pre WHERE email=?']) await db.prepare(q).bind(e).run();
         await db.prepare('DELETE FROM att WHERE k=?').bind('l:' + e).run();
         return out({ ok: 1 });
       }
