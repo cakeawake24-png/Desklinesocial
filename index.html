@@ -4251,7 +4251,7 @@ $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;msg('Co
    let pk=window.dkPk?.id||null;if(!pk&&canPk()){msg('Crea tu passkey (obligatorio)…');pk=await newPk(email)}
    const salt=rnd(16),iv=rnd(12),d=await derive(pw,salt);
    const data=b64(await C.encrypt({name:'AES-GCM',iv},d.key,enc.encode(JSON.stringify({name,email,sec}))));
-   save({rpId:window.dkPk?.rpId,salt:b64(salt),iv:b64(iv),hash:d.hash,data,pk,fails:0,until:0,id:dkNewId(),rm:email,un:name,...window.dkPending});dkApply();enter(name)
+   save({rpId:window.dkPk?.rpId,salt:b64(salt),iv:b64(iv),hash:d.hash,data,pk,fails:0,until:0,id:dkNewId(),rm:email,un:name,...window.dkPending,tel:window.dkTel});dkApply();enter(name)
  }else{if(!a)return msg('No hay cuenta aquí. Usa Registrarse.');
    if(Date.now()<a.until)return msg(`Bloqueado. Espera ${Math.ceil((a.until-Date.now())/60000)} min.`);
    const d=await derive(pw,ub(a.salt));let p=null;
@@ -4274,6 +4274,11 @@ $('#grec').onclick=()=>{const d=document.createElement('dialog');d.className='dk
    const s=[...rnd(32)].map(x=>B32[x&31]).join(''),salt=rnd(16),iv=rnd(12),k=await derive(p,salt);
    save({...a,salt:b64(salt),iv:b64(iv),hash:k.hash,data:b64(await C.encrypt({name:'AES-GCM',iv},k.key,enc.encode(JSON.stringify({name:a.un,email:mail,sec:s})))),fails:0,until:0});
    q('#r2').hidden=q('#rs').hidden=q('#ru').hidden=true;say('Contraseña cambiada. Agrega esta clave nueva en tu app de autenticación antes de cerrar: '+s)}catch(e){say(e.message)}}};
+window.dkTelOk=t=>load()?.tel===t;
+window.dkResetTel=async(tel,p)=>{const a=load();if(!a||a.tel!==tel)throw Error('El número no coincide con la cuenta.');
+ if(a.pk){if(!canPk())throw Error('Abre Deskline por https para usar tu passkey.');await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:a.rpId,allowCredentials:[{type:'public-key',id:ub(a.pk)}],userVerification:'required'}})}
+ const s=[...rnd(32)].map(x=>B32[x&31]).join(''),salt=rnd(16),iv=rnd(12),k=await derive(p,salt);
+ save({...a,salt:b64(salt),iv:b64(iv),hash:k.hash,data:b64(await C.encrypt({name:'AES-GCM',iv},k.key,enc.encode(JSON.stringify({name:a.un,email:a.rm,sec:s})))),fails:0,until:0});return s};
 $('#gin').onclick=()=>{mode='in';draw()};$('#gup').onclick=()=>{mode='up';draw()};
 $('#gpk').onclick=async()=>{if(!load()?.pk||!canPk())return msg('No hay una passkey en este dispositivo. Regístrate primero.');try{await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:load().rpId,allowCredentials:[{type:'public-key',id:ub(load().pk)}],userVerification:'required'}});enter()}catch(x){msg('No se pudo usar la passkey.')}};
 $('#gg').onclick=()=>enter();
@@ -6809,7 +6814,7 @@ verifier?.clear();const el=document.createElement('div');rc.replaceChildren(el);
 conf=await F.signInWithPhoneNumber(auth,cc+n,verifier);
 phone=cc+n;exp=Date.now()+3e5;tries=0;verified=false;next=Date.now()+6e4;$('[data-s="2"] b').textContent=`${cc} ••• •• ${n.slice(-2)}`;cells.forEach(c=>{c.value='';c.disabled=false});$('[data-a=check]').disabled=false;step(2);tick();cells[0].focus();say('')}catch(e){console.error(e);say(errores[e.code]||'No se pudo enviar el SMS. Inténtalo más tarde.')}finally{busy=false}}
 async function check(){if(busy||verified||!conf)return;const v=cells.map(c=>c.value).join('');if(v.length<6)return say('Completa los 6 dígitos.');if(Date.now()>exp)return say('El código venció. Pide uno nuevo.');if(tries>=5)return say('Demasiados intentos. Pide un código nuevo.');
-busy=true;tries++;const sent=phone;try{await conf.confirm(v);if(sent!==phone)return;verified=true;cells.forEach(c=>c.disabled=true);$('[data-a=check]').disabled=true;say('✔ Móvil verificado',true)}catch(e){say(e.code==='auth/invalid-verification-code'?`Código incorrecto. Te quedan ${5-tries} intentos.`:'No se pudo verificar el código.')}finally{busy=false}}
+busy=true;tries++;const sent=phone;try{await conf.confirm(v);if(sent!==phone)return;verified=true;window.dkTel=sent;cells.forEach(c=>c.disabled=true);$('[data-a=check]').disabled=true;say('✔ Móvil verificado',true)}catch(e){say(e.code==='auth/invalid-verification-code'?`Código incorrecto. Te quedan ${5-tries} intentos.`:'No se pudo verificar el código.')}finally{busy=false}}
 const fill=(i,t)=>{const d=t.replace(/\D/g,'').slice(0,6-i);[...d].forEach((x,k)=>cells[i+k].value=x);if(d)cells[Math.min(i+d.length,5)].focus()};
 cells.forEach((c,i)=>{c.oninput=()=>{const t=c.value;c.value='';fill(i,t)};c.onkeydown=e=>{if(e.key==='Backspace'&&!c.value&&i)cells[i-1].focus()}});
 box.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();e.target.type==='tel'?send():check()}};
@@ -6851,23 +6856,28 @@ const $=q=>box.querySelector(q),say=t=>$('.msg').textContent=t,step=n=>{box.quer
 /* Reutiliza el formulario de correo existente, mostrado dentro de la tarjeta */
 const useMail=()=>{if(!$('[data-s="3"]').hidden){step(1);return say('')}byMail?.call(link);const d=[...document.querySelectorAll('dialog.dk-sheet')].pop();if(!d)return;d.onclose=null;d.close();d.setAttribute('open','');step(3);say('');$('[data-host]').append(d);const go=document.createElement('button');go.type='button';go.id='rn';go.className='p';go.textContent='Continuar';go.onclick=()=>{if(!/^\d{6}$/.test(d.querySelector('#rc').value.trim()))return say('Completa los 6 dígitos.');via='mail';step(4);say('');$('#np').focus()};d.querySelector('#r2').append(go);
 new MutationObserver(()=>{if(via!=='mail')return;const x=d.querySelector('#rm').textContent;say(x);if(x.startsWith('Contraseña cambiada')){$('#np').value=$('#nc').value='';$('[data-a=save]').disabled=true;meter()}}).observe(d.querySelector('#rm'),{childList:true});const u=d.querySelector('#ru');u.placeholder='Correo, usuario o ID DL-…';d.querySelector('#rs').textContent='Enviar código de recuperación';u.focus()};
-const base=()=>location.protocol==='file:'?'':(window.DESKLINE_API||'').replace(/\/$/,'');
-let phone='',code='',exp=0,tries=0,next=0,busy=false;
-const post=async(path,body)=>{const r=await fetch(base()+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error();return r.json()};
+let phone='',conf=null,verifier=null,exp=0,tries=0,next=0,busy=false;
 let via='';
 const rules=v=>[v.length>=15,/\p{Ll}/u.test(v)&&/\p{Lu}/u.test(v),/\d/.test(v)&&/[^\p{L}\d]/u.test(v)];
 function meter(){const v=$('#np').value,r=rules(v),all=r.every(Boolean),n=!v?0:all?(v.length>=20?4:3):Math.max(1,r.filter(Boolean).length);
 box.querySelectorAll('.bars i').forEach((x,i)=>x.classList.toggle('on',i<n));$('.lvl b').textContent=!v?'':!all?'Débil':n===4?'Excelente':'Muy fuerte';box.querySelectorAll('li').forEach((x,i)=>x.classList.toggle('ok',r[i]))}
 $('#np').oninput=meter;
 function save(){const v=$('#np').value,d=$('dialog.dk-sheet');if(!rules(v).every(Boolean))return say('La contraseña aún no cumple los tres requisitos.');if(v!==$('#nc').value)return say('Las contraseñas no coinciden.');
-if(via!=='mail'||!d){$('#np').value=$('#nc').value='';meter();return say('Vista previa: la contraseña NO se cambió. Para cambiarla usa la recuperación por correo.')}say('Guardando…');d.querySelector('#rm').textContent='';d.querySelector('#rp').value=v;d.querySelector('#rv').click()}
-const toggle=on=>{if(!on)step(1);form.classList.toggle('rec',on);box.hidden=!on;if(on){step(1);say('');$('h2').focus()}else{code='';$('[data-code]').value=''}};
+if(via==='phone'){if(busy)return;busy=true;say('Guardando…');window.dkResetTel(phone,v).then(s=>{$('#np').value=$('#nc').value='';$('[data-a=save]').disabled=true;meter();via='';say('Contraseña cambiada. Agrega esta clave nueva en tu app de autenticación antes de cerrar: '+s)}).catch(e=>say(e.message)).finally(()=>busy=false);return}
+if(via!=='mail'||!d)return say('Verifica primero tu identidad.');
+say('Guardando…');d.querySelector('#rm').textContent='';d.querySelector('#rp').value=v;d.querySelector('#rv').click()}
+const toggle=on=>{if(!on)step(1);form.classList.toggle('rec',on);box.hidden=!on;if(on){step(1);say('');$('h2').focus()}else{conf=null;$('[data-code]').value=''}};
 link.onclick=()=>toggle(true);
-async function send(){const n=$('[type=tel]').value.replace(/\D/g,''),s=Math.ceil((next-Date.now())/1000);if(busy)return;if(n.length<8||n.length>12)return say('Ingresa un número celular válido.');if(s>0)return say(`Espera ${s}s para pedir otro código.`);
-busy=true;try{phone=$('select').value+n;let demo='';if(base())await post('/api/recover/phone/start',{phone});else{const r=new Uint32Array(1);do crypto.getRandomValues(r);while(r[0]>=4294000000);demo=code=String(r[0]%1e6).padStart(6,'0')}
-exp=Date.now()+6e5;next=Date.now()+6e4;tries=0;step(2);$('[data-code]').value='';say(demo?`Modo demo, no se envió ningún SMS. Código: ${demo}`:'Si el número está registrado, recibirás un SMS.')}catch(e){say('No se pudo enviar el código.')}finally{busy=false}}
-async function check(){const v=$('[data-code]').value.trim();if(busy)return;if(!/^\d{6}$/.test(v))return say('Completa los 6 dígitos.');if(Date.now()>exp||tries>=5)return say('El código ya no es válido. Pide uno nuevo.');
-busy=true;tries++;try{const ok=base()?(await post('/api/recover/phone/verify',{phone,code:v})).ok===true:v===code;if(!ok)return say('Código incorrecto.');code='';exp=0;{via='phone';step(4);say('');$('#np').focus()}}catch(e){say('No se pudo verificar el código.')}finally{busy=false}}
+const rc=document.createElement('div');box.append(rc);
+const errores={'auth/billing-not-enabled':'Falta activar la facturación en Firebase. Usa un número de prueba.','auth/operation-not-allowed':'SMS no permitido para este país o proveedor desactivado.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.','auth/too-many-requests':'Demasiados intentos. Prueba más tarde.','auth/quota-exceeded':'Se agotó la cuota diaria de SMS.'};
+async function send(){const n=$('[type=tel]').value.replace(/\D/g,''),s=Math.ceil((next-Date.now())/1000),tel=$('select').value+n;if(busy)return;if(n.length<8||n.length>12)return say('Ingresa un número celular válido.');if(s>0)return say(`Espera ${s}s para pedir otro código.`);
+if(location.protocol==='file:'||!window.dkFirebase)return say('Abre la app desde tu dominio y vuelve a intentarlo.');
+if(!window.dkTelOk?.(tel))return say('Ese número no está vinculado a la cuenta de este dispositivo.');
+busy=true;say('Enviando…');try{const F=await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),auth=F.getAuth(window.dkFirebase);auth.languageCode='es';
+verifier?.clear();const el=document.createElement('div');rc.replaceChildren(el);verifier=new F.RecaptchaVerifier(auth,el,{size:'invisible'});
+conf=await F.signInWithPhoneNumber(auth,tel,verifier);phone=tel;exp=Date.now()+3e5;next=Date.now()+6e4;tries=0;step(2);$('[data-code]').value='';say('')}catch(e){console.error(e);say(errores[e.code]||'No se pudo enviar el código.')}finally{busy=false}}
+async function check(){const v=$('[data-code]').value.trim();if(busy||!conf)return;if(!/^\d{6}$/.test(v))return say('Completa los 6 dígitos.');if(Date.now()>exp||tries>=5)return say('El código ya no es válido. Pide uno nuevo.');
+busy=true;tries++;try{await conf.confirm(v);conf=null;exp=0;via='phone';step(4);say('');$('#np').focus()}catch(e){say(e.code==='auth/invalid-verification-code'?'Código incorrecto.':'No se pudo verificar el código.')}finally{busy=false}}
 box.onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a==='send')send();else if(a==='check')check();else if(a==='change'){step(1);say('')}else if(a==='back'){toggle(false);gate.querySelector('#gin').click()}else if(a==='mail')useMail();else if(a==='save')save();else if(a==='eye'){const b=e.target.closest('button'),i=b.previousElementSibling,show=i.type==='password';i.type=show?'text':'password';b.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña')}else if(a==='recode'){const m=via==='mail';via='';step(m?3:1);say('')}};
 box.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();const i=e.target;if(i.id==='ru')$('#rs').click();else if(i.id==='rc')$('#rn').click();else if(i.id==='np'||i.id==='nc')save();else i.type==='tel'?send():check()}};
 })();</script>
