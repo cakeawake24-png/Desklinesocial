@@ -4340,7 +4340,7 @@ const mix=a=>{for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i
 const el=(h,p=document.body)=>{const d=document.createElement('div');d.innerHTML=h;const e=d.firstElementChild;p.append(e);return e};
 el(`<style>.dx{position:fixed;inset:0;z-index:2147483000;background:#0c1024ee;display:flex;align-items:center;justify-content:center;color:#fff;font-family:system-ui}.dx[hidden]{display:none}
 .dx button,.db{background:#ffffff22;border:1px solid #ffffff44;border-radius:12px;padding:8px 12px;color:#fff;cursor:pointer}.db{background:#4f46e5}
-.bx{width:min(92vw,340px);text-align:center;display:grid;gap:12px}.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dx .gr button{font-size:34px;height:76px}.dx .gr .on{background:#4f46e5}
+.dx .bx{width:min(92vw,340px);text-align:center;display:grid;gap:12px}.dx .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dx .gr button{font-size:34px;height:76px}.dx .gr .on{background:#4f46e5}
 .fl{position:absolute;bottom:-50px;font-size:30px;opacity:.55;pointer-events:none;animation:up 14s linear infinite;z-index:0}@keyframes up{to{transform:translateY(-115vh) rotate(25deg)}}@media(prefers-reduced-motion:reduce){.fl{display:none}}
 .ph9{position:relative;width:min(94vw,380px);height:min(92dvh,720px);border-radius:28px;overflow:hidden;background:linear-gradient(150deg,#132a52,#2a8c99 30%,#f0a98c 52%,#5b3a8a 75%,#140f2e)}
 .ph9 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tp,.bt,.sd{position:absolute;display:flex;gap:10px}.tp{top:12px;left:12px;right:12px;justify-content:center}.bt{bottom:12px;left:12px;right:12px;flex-direction:column}.sd{right:10px;bottom:170px;flex-direction:column}
@@ -4869,7 +4869,7 @@ hub(){const p=state.profile;return two(head('Configuraciones','Gestiona tu cuent
 K('Estado de la cuenta','<span class="tg">Maker Pro 🏆</span><b>Verde: Todo en orden 🟢</b><small>Sin infracciones.</small>')+K('Almacenamiento de creador','<progress value="24" max="100" style="width:100%"></progress><small>1.2 GB / 5 GB usados (24%)</small>')+K('Sesiones activas','<b>Este dispositivo</b><small>Activo ahora</small>'))}
 };
 /* ---------- Buscar en Deskline ---------- */
-const Q={q:'ESP32',date:0,sort:0,cat:'Hardware & IoT',level:''};
+const Q={q:'',date:0,sort:0,cat:'Todas las categorías',level:''};
 const CATS=['Todas las categorías','Hardware & IoT','Desarrollo','3D & Diseño','Otros'];
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const match=h=>{const n=norm(h);return norm(Q.q).split(/\s+/).filter(Boolean).every(w=>n.includes(w.length>3?w.replace(/s$/,''):w))};
@@ -4900,7 +4900,7 @@ const results=()=>{const inCat=c=>Q.cat===CATS[0]||Q.cat===c;
 const maker=([k,n,lv,area,nums,extra])=>`<div class="k"><div class="f sb dks-top">${img(k,'av dks-av')}<div style="flex:1;min-width:0"><b>${n}${k==='mateo'?' ✨':''}</b><small>${lv}</small><small>${area}</small></div>${tog('fw'+k,'＋ Follow','Siguiendo')}</div><div class="dks-info"><small>${nums}</small><small>${extra}</small></div></div>`;
 const group=([k,n,m,d])=>`<div class="k"><div class="f sb dks-top">${img(k,'av dks-av')}<div style="flex:1;min-width:0"><b>${n}</b></div>${tog('j'+n,'Unirse','Unido')}</div><div class="dks-info"><small>${m}</small><small>${d}</small></div></div>`;
 const ICON={exh:'⛶',sens:'📹'};
-const pub=([k,type,title,by,,,,,,emoji])=>`<button type="button" class="k card dks-card" onclick="navigate('${type==='Publicación'?'feed':'reels'}')"><span class="dks-img">${k?img(k):`<span class="dks-emoji">${emoji||'📝'}</span>`}${ICON[k]?`<i>${ICON[k]}</i>`:''}</span><span class="dks-body"><small>${type}</small><b>${title}</b><small>Por ${by}</small></span></button>`;
+const pub=([k,type,title,by,,,,,,emoji])=>`<button type="button" class="k card dks-card" onclick="navigate('${type==='Publicación'?'feed':'reels'}')"><span class="dks-img">${k?img(k):`<span class="dks-emoji">${emoji||'📝'}</span>`}${ICON[k]?`<i>${ICON[k]}</i>`:''}</span><span class="dkb-body"><small>${type}</small><b>${title}</b><small>Por ${by}</small></span></button>`;
 const body=()=>{const {p,m,c}=results(),t=tab.se||0,has=w=>p.filter(x=>x[1].includes(w));
  const sets=[null,has('Bitácora'),has('Reel'),null,null,has('Proyecto')];
  const count=[p.length+m.length+c.length,sets[1].length,sets[2].length,m.length,c.length,sets[5].length];
@@ -4910,7 +4910,7 @@ const body=()=>{const {p,m,c}=results(),t=tab.se||0,has=w=>p.filter(x=>x[1].incl
  if(t===0&&top)h+=`<h3>Mejores resultados</h3><div class="dks-two">${top}</div>`;
  if(t===3&&m.length)h+=`<div class="dks-two">${m.map(maker).join('')}</div>`;
  if(t===4&&c.length)h+=`<div class="dks-two">${c.map(group).join('')}</div>`;
- if(list&&list.length)h+=`<div><h3>Publicaciones y bitácoras</h3><small>Últimos guardados · Resultados ordenados para “${E(Q.q)}”</small></div><div class="dks-grid">${list.map(pub).join('')}</div>`;
+ if(list&&list.length)h+=`<div><h3>Publicaciones y bitácoras</h3><small>Últimos guardados · ${Q.q?`Resultados ordenados para “${E(Q.q)}”`:'Todas las publicaciones'}</small></div><div class="dkb-grid">${list.map(pub).join('')}</div>`;
  return nav+(h||K('',`<p>No se encontraron resultados para “${E(Q.q)}”.</p>${b('Quitar filtros','data-sreset')}`))};
 const recent=()=>S.rec||['Huertos urbanos','KiCad PCB','Flutter Firebase','Blender 3D'];
 const sel=(k,l,o)=>`<label class="dks-label">${l}<select data-sf="${k}">${o.map(([v,n])=>`<option value="${v}" ${String(Q[k])===String(v)?'selected':''}>${n}</option>`).join('')}</select></label>`;
@@ -4940,7 +4940,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sclear],[d
 const look=document.createElement('style');look.textContent=`body.dks-on #globalSearchInput,body.dks-on #globalSearchInput~*,body.dks-on svg:has(~#globalSearchInput),body.dks-on header button[title="Buscar"]{visibility:hidden}
 #dks-res{display:flex;flex-direction:column;gap:12px}.x .dks-box{flex-direction:row;align-items:center;padding:6px 12px}.x .dks-box input:not([type=range]){border:0;outline:0;flex:1;min-width:0}.dks-box:focus-within{border-color:var(--accent)}.dks-box button{padding:4px 6px}.dks-box kbd{border:1px solid #cbd5e180;border-radius:7px;padding:3px 8px;font-size:.7rem;white-space:nowrap;color:#64748b}
 .x .dks-tabs{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;gap:0;font-size:.74rem}.x .tabs.dks-tabs .b{padding:6px 5px}#dks-filters h3,.x .sb h3{font-size:.8rem}.dks-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.dks-top{align-items:flex-start}.dks-av{width:44px;height:44px;flex:none}.dks-info{padding-left:52px}
-.dks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}.x .dks-card{text-align:left;gap:0;justify-content:flex-start}.dks-card>span{display:block}.x .dks-card>.dks-body{padding:10px}.dks-img{position:relative}.dks-img img.ph{border-radius:0}.dks-img i{position:absolute;top:8px;right:8px;font-style:normal;color:#fff;background:#0008;border-radius:7px;padding:1px 7px}.dks-emoji{display:flex!important;align-items:center;justify-content:center;aspect-ratio:16/10;font-size:2.5rem;background:#64748b22}
+.dkb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}.x .dks-card{text-align:left;gap:0;justify-content:flex-start}.dks-card>span{display:block}.x .dks-card>.dkb-body{padding:10px}.dks-img{position:relative}.dks-img img.ph{border-radius:0}.dks-img i{position:absolute;top:8px;right:8px;font-style:normal;color:#fff;background:#0008;border-radius:7px;padding:1px 7px}.dks-emoji{display:flex!important;align-items:center;justify-content:center;aspect-ratio:16/10;font-size:2.5rem;background:#64748b22}
 .dks-chip{border:1px solid #cbd5e180;border-radius:20px;padding:3px 6px 3px 10px;display:inline-flex;gap:6px}.dks-link{color:#64748b;font-size:.72rem;white-space:nowrap}.dks-label{display:flex;flex-direction:column;gap:4px}.x .dks-label select option{color:#0f172a}.dks-tip{display:flex;gap:8px;background:#64748b18;border-radius:10px;padding:10px}`;document.head.append(look);
 /* ---------- foto de perfil y portada: cámara o archivo del dispositivo ---------- */
 let P={};try{P=JSON.parse(localStorage.getItem('dk_pf'))||{}}catch(e){}
