@@ -422,10 +422,36 @@ export default {
         await db.prepare('INSERT OR IGNORE INTO prof(email,dk,ts) VALUES(?,?,?)').bind(e, b64u(crypto.getRandomValues(new Uint8Array(32))), Date.now()).run();
         return mode === 'full' ? out({ ok: 1 }) : out({ token: await sessionFor(e) });
       }
+      /* ===== DIRECTOS (Cloudflare Stream) ===== */
+      const sdb = () => db.prepare('CREATE TABLE IF NOT EXISTS live(id TEXT PRIMARY KEY,email TEXT,title TEXT,play TEXT,ts INTEGER)').run();
+      if (req.method === 'GET' && p === '/api/streams/live') {
+        await sdb();
+        const r = await db.prepare('SELECT title,play playbackUrl FROM live WHERE ts>? ORDER BY ts DESC LIMIT 10').bind(Date.now() - 144e5).all();
+        return out(r.results);
+      }
       const tk = (req.headers.get('authorization') || '').slice(7), th = await sha(tk);
       const row = await db.prepare('SELECT email FROM tok WHERE t=? AND exp>?').bind(th, Date.now()).first();
       if (!row) return out({ error: 'auth' }, 401);
       const me = row.email;
+      if (req.method === 'POST' && p.startsWith('/api/streams/')) {
+        await sdb();
+        const cf = (path, init) => fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/stream/live_inputs${path}`, { ...init, headers: { authorization: 'Bearer ' + env.CF_STREAM_TOKEN, 'content-type': 'application/json' } });
+        if (p === '/api/streams/create') {
+          if (await cnt(db, 'lv:' + me, 36e5) >= 5) return out({ error: 'limit' }, 429);
+          await hit(db, 'lv:' + me, 36e5);
+          const title = String((await body()).title || 'En vivo').slice(0, 90);
+          const v = (await (await cf('', { method: 'POST', body: JSON.stringify({ meta: { name: title } }) })).json()).result;
+          if (!v) return out({ error: 'stream' }, 502);
+          await db.prepare('INSERT INTO live VALUES(?,?,?,?,?)').bind(v.uid, me, title, v.webRTCPlayback.url, Date.now()).run();
+          return out({ streamId: v.uid, whipUrl: v.webRTC.url, playbackUrl: v.webRTCPlayback.url });
+        }
+        const end = p.match(/^\/api\/streams\/(\w+)\/end$/);
+        if (end) {
+          const del = await db.prepare('DELETE FROM live WHERE id=? AND email=?').bind(end[1], me).run();
+          if (del.meta.changes) await cf('/' + end[1], { method: 'DELETE' });
+          return out({ ok: 1 });
+        }
+      }
       const ADMIN = (env.ADMIN_EMAIL || '').toLowerCase().trim(), PRICE = { plus: +env.PRICE_PLUS || 18, pro: +env.PRICE_PRO || 36 };
       const note = (to, text) => upState(db, 'dx_not', o => { o = o || {}; o[to] = [{ id: Date.now() + Math.random(), at: Date.now(), type: 'sys', text }, ...(o[to] || [])].slice(0, 50); return o; });
       const ADMIN_OK = !!ADMIN && me === ADMIN;
