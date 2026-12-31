@@ -5733,7 +5733,7 @@ function support(){
  const norm=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
  box.querySelector('[name=s]').oninput=e=>{const w=norm(e.target.value).split(/\s+/).filter(Boolean);let n=0;box.querySelectorAll('.faq').forEach(f=>{f.hidden=!w.every(x=>norm(f.textContent).includes(x));if(!f.hidden)n++});box.querySelector('.none').hidden=!!n};
  on(box,async a=>{if(a==='chat')chat();if(a==='ticket')ticket();if(a==='mem')memberships(false);if(a==='terms'){close();dkLegal(0)}if(a==='refund'){close();dkLegal(1)}
-  if(a==='manual')showToast('El Manual del Creador estará disponible pronto');
+  if(a==='manual'){close();window.dkManual?.()}
   if(a==='status'){const t=prompt('Número de caso')?.trim(),m=t&&prompt('Tu correo')?.trim();if(!m)return;try{const r=await fetch(`${API()}/api/support/status?ticket=${encodeURIComponent(t)}&email=${encodeURIComponent(m)}`),j=await r.json();showToast(r.ok?'Estado: '+E(j.status):E(j.error||'No se pudo consultar'))}catch(e){showToast('No se pudo consultar')}}})}
 const hist=[];
 function chat(){
@@ -6902,5 +6902,63 @@ for(const n of['pointerdown','keydown','scroll','touchstart'])addEventListener(n
 setInterval(()=>{if(Date.now()-last>3e5)lock()},15000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>6e4)lock()});
 })();</script>
+<style id="dk-ver-css">
+.dkv-dlg{border:0;border-radius:16px;padding:14px;width:min(720px,96vw);max-height:94vh;overflow:auto;background:#fff;color:#111a33;font:14px/1.5 Inter,system-ui,sans-serif}.dkv-dlg::backdrop{background:#000c}
+.dkv-dlg header{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}.dkv-dlg h2{font-size:18px;font-weight:800}.dkv-dlg h3{font-weight:700;margin:14px 0 4px}.dkv-dlg ol,.dkv-dlg ul{padding-left:20px;list-style:revert}
+.dkv-dlg header button{border:1px solid #d9dcea;border-radius:10px;padding:6px 12px}.dkv-dlg img.med{width:100%;object-fit:contain}.dkv-dlg .med{display:block;max-width:100%;max-height:74vh;margin:auto;border-radius:10px}
+#dk-mias{margin:16px 0;grid-column:1/-1}#dk-mias h3{font-weight:800;margin-bottom:8px}#dk-mias .g3{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+#dk-mias button{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:#1e293b;color:#fff;text-align:left}#dk-mias button>img,#dk-mias button>video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+#dk-mias span{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;background:#000a;font-size:12px}
+#mainViewContainer .cd,#mainViewContainer .card{cursor:pointer}
+</style>
+<script id="dk-ver">(()=>{
+const E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const main=document.getElementById('mainViewContainer');
+/* Una sola ventana: abrir otra cierra la anterior */
+function ventana(titulo,html){document.getElementById('dk-ver')?.remove();const d=document.createElement('dialog');d.id='dk-ver';d.className='dkv-dlg';
+ d.innerHTML=`<header><h2>${E(titulo)}</h2><button type="button" data-cerrar aria-label="Cerrar">✕</button></header>${html}`;
+ const fin=()=>{d.querySelector('video')?.pause();d.remove()};d.onclose=fin;d.onclick=e=>{if(e.target===d||e.target.closest('[data-cerrar]'))fin()};document.body.append(d);d.showModal();return d}
+function ver({titulo='Foto',src,video,poster,nota=''}){
+ const d=ventana(titulo,(!src?'':video?`<video class="med" src="${E(src)}" ${poster?`poster="${E(poster)}"`:''} controls autoplay playsinline></video>`:`<img class="med" src="${E(src)}" alt="${E(titulo)}">`)+(nota?`<p>${E(nota)}</p>`:''));
+ const m=d.querySelector('.med');if(m)m.onerror=()=>{m.replaceWith(Object.assign(document.createElement('p'),{textContent:video?'Este navegador no puede reproducir el video. Prueba con MP4.':'No se pudo cargar la imagen.'}))}}
+/* Manual del Creador */
+window.dkManual=()=>ventana('📚 Manual del Creador',`
+<h3>🎬 Hacer un reel</h3><ol><li>Toca <b>Crear Reel / Bitácora</b> en Inicio, o <b>Subir Reel</b> en Reels.</li><li>Elige la pestaña <b>Reel</b>.</li><li>Sube un video (MP4 o MOV, hasta 200 MB) o graba con la cámara. Formato vertical 9:16 recomendado.</li><li>Escribe el título, la descripción y las categorías.</li><li>Toca <b>Publicar Reel / Bitácora</b>.</li></ol>
+<h3>🖼️ Publicar una foto</h3><ol><li>Abre <b>Crear Reel / Bitácora</b> y elige <b>Bitácora</b>.</li><li>Añade la foto (JPG o PNG) en un paso o en la galería.</li><li>Escribe el título y toca <b>Publicar Bitácora</b>.</li></ol><p>Por ahora se publica <b>una sola foto</b> (la primera que añades) en cada publicación.</p>
+<h3>▶️ Ver fotos y videos</h3><ul><li>Lo que publicas aparece en <b>Perfil → Tus publicaciones</b>; los reels también en <b>Reels</b>.</li><li>Toca una foto para verla grande y un video para reproducirlo.</li><li>Para cerrar: ✕, tecla Esc o toca fuera de la ventana.</li></ul>
+<h3>⚠️ Si algo falla</h3><ul><li>Deja 45 segundos entre publicaciones. Hay un límite de 5 por hora.</li><li>El video no se reproduce: conviértelo a MP4.</li><li>Tus publicaciones se guardan en este navegador. Si borras sus datos, se pierden.</li></ul>`);
+/* Tus publicaciones (cada una una sola vez) */
+function mias(soloReels){const vistos=new Set(),out=[];
+ for(const x of [...(soloReels?[]:state.posts),...state.reels]){if(!x.mine&&!/^(p|r)\d{12,}$/.test(x.id))continue;
+  const key=String(x.id).replace(/^r(?=u)/,'');if(vistos.has(key))continue;vistos.add(key);
+  const t=document.createElement('template');t.innerHTML=/^\s*</.test(x.media||'')?x.media:x.text||'';
+  const m=t.content.querySelector('.dk-media>video,.dk-media>img'),plano=!/^\s*</.test(x.media||'')&&x.media;
+  const tx=document.createElement('template');tx.innerHTML=String(x.title||x.text||'').split('<br>')[0].split('<div')[0];
+  out.push({titulo:tx.content.textContent.trim().slice(0,60)||'Publicación',src:m?.getAttribute('src')||plano||'',video:m?.tagName==='VIDEO',poster:m?.getAttribute('poster')||''})}
+ return out}
+function pintar(){const r=state.route,aqui=r==='profile'&&!main.querySelector('[data-ptab]')||r==='reels'&&main.querySelector('.vw');
+ const lista=aqui?mias(r==='reels'):[],old=document.getElementById('dk-mias'),firma=JSON.stringify(lista);
+ if(old&&old.dataset.firma===firma&&main.contains(old))return;old?.remove();if(!lista.length)return;
+ const s=document.createElement('section');s.id='dk-mias';s.dataset.firma=firma;
+ s.innerHTML=`<h3>${r==='reels'?'Tus reels':'Tus publicaciones'}</h3><div class="g3">${lista.map((p,i)=>`<button type="button" data-mia="${i}">${!p.src?'':p.video?(p.poster?`<img src="${E(p.poster)}" alt="">`:`<video src="${E(p.src)}#t=0.1" preload="metadata" muted playsinline></video>`):`<img src="${E(p.src)}" alt="">`}<span>${p.video?'▶ ':''}${E(p.titulo)}</span></button>`).join('')}</div>`;
+ s.onclick=e=>{const b=e.target.closest('[data-mia]');if(b)ver(lista[b.dataset.mia])};main.prepend(s)}
+new MutationObserver(pintar).observe(main,{childList:true,subtree:true});
+/* Tocar para abrir. Se escucha en window para actuar antes que los avisos de ejemplo */
+const fondo=el=>(el.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/)||[])[1];
+addEventListener('click',e=>{if(!main.contains(e.target)||e.target.closest('#dk-mias'))return;
+ const cd=e.target.closest('.cd[data-v]');let dato;
+ if(cd){const titulo=(cd.querySelector('h4')||cd.querySelector('b:not(.live)'))?.textContent||'Ejemplo';if(cd.dataset.v==='play'&&/meteorológica/i.test(titulo))return;
+  if(cd.dataset.v!=='play'&&cd.dataset.v!=='open')return;
+  dato={titulo,src:fondo(cd)||cd.querySelector('img')?.src,nota:'Contenido de ejemplo'+(cd.dataset.v==='play'?': todavía no tiene video.':'.')}}
+ else{if(e.target.closest('button,a,input,label,video,[data-a],[data-v],[data-f],[data-new],.vr,.reel-item'))return;
+  const img=e.target.closest('img')||e.target.closest('.card')?.querySelector('img');
+  if(!img||img.offsetWidth<120||!img.naturalWidth)return;
+  dato={titulo:(img.matches('.ph')&&img.closest('.card')?.querySelector('b,h3')?.textContent)||(img.alt&&img.alt!=='Adjunto'?img.alt:'Foto'),src:img.currentSrc||img.src}}
+ e.preventDefault();e.stopImmediatePropagation();ver(dato)},true);
+/* Nunca dos videos sonando a la vez */
+document.addEventListener('play',e=>{if(!e.target.muted)document.querySelectorAll('video').forEach(v=>{if(v!==e.target&&!v.muted)v.pause()})},true);
+pintar();
+})();
+</script>
 </body>
 </html>
